@@ -206,7 +206,8 @@ if (typeof document !== 'undefined') {
           (results || []).forEach(function (item) {
             var addr = item.address || {};
             var name = item.name || (item.display_name || '').split(',')[0];
-            var region = addr.state || addr.country || '';
+            var parts = (item.display_name || '').split(',').map(function (p) { return p.trim(); });
+            var region = addr.state || (parts.length >= 3 ? parts[1] : '') || addr.country || '';
             var key = name + '|' + region;
             if (!name || seen[key]) return;
             seen[key] = true;
