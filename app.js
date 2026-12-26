@@ -260,7 +260,7 @@ if (typeof document !== 'undefined') {
       if (idx === currentIndex) return;
       currentIndex = idx;
       candidatesEl.innerHTML = '';
-      placeEl.textContent = currentPlace().name;
+      placeEl.textContent = tabLabel(currentIndex);
       renderDots();
       renderChips();
       renderNeighbors();
@@ -305,7 +305,7 @@ if (typeof document !== 'undefined') {
 
     function render(json) {
       var result = judgeRange(json, dateSel.value, parseInt(startSel.value, 10), parseInt(endSel.value, 10));
-      placeEl.textContent = currentPlace().name;
+      placeEl.textContent = tabLabel(currentIndex);
       if (!result) {
         verdictEl.textContent = '―';
         tempsEl.textContent = '';
