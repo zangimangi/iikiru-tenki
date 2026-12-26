@@ -8,14 +8,17 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body class="unknown">
   <main class="app">
-    <p id="place" class="place">取得中</p>
-    <h1 id="verdict" class="verdict">…</h1>
-    <p id="temps" class="temps"></p>
-    <p id="status" class="status"></p>
+    <section id="display" class="display">
+      <p id="place" class="place">取得中</p>
+      <div id="dots" class="dots" hidden></div>
+      <h1 id="verdict" class="verdict">…</h1>
+      <p id="temps" class="temps"></p>
+      <p id="status" class="status"></p>
+    </section>
 
     <section class="controls">
       <div class="search-row">
@@ -23,6 +26,7 @@
         <button id="search-btn" type="button">検索</button>
       </div>
       <ul id="candidates" class="candidates"></ul>
+      <div id="chips" class="chips" hidden></div>
       <div class="time-row">
         <select id="date-select" aria-label="日付"></select>
         <select id="start-select" aria-label="開始時刻"></select>
@@ -30,8 +34,8 @@
         <select id="end-select" aria-label="終了時刻"></select>
       </div>
     </section>
-    <p class="version">v1.1.0</p>
+    <p class="version">v1.2.0</p>
   </main>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

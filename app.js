@@ -80,9 +80,17 @@ if (typeof module !== 'undefined' && module.exports) {
 if (typeof document !== 'undefined') {
   (function () {
     var TOKYO = { lat: 35.6895, lon: 139.6917, name: '東京' };
-    var state = { lat: TOKYO.lat, lon: TOKYO.lon, name: TOKYO.name };
+    var STORAGE_KEY = 'furuka-furanai-places-v1';
 
+    // 地点リスト: 先頭は現在地（localStorageに保存しない・削除不可）、
+    // 以降は検索で追加した地点（localStorageに保存する）
+    var places = [{ name: TOKYO.name, sub: '', lat: TOKYO.lat, lon: TOKYO.lon }];
+    var currentIndex = 0;
+
+    var displayEl = document.getElementById('display');
     var placeEl = document.getElementById('place');
+    var dotsEl = document.getElementById('dots');
+    var chipsEl = document.getElementById('chips');
     var verdictEl = document.getElementById('verdict');
     var tempsEl = document.getElementById('temps');
     var statusEl = document.getElementById('status');
@@ -126,9 +134,125 @@ if (typeof document !== 'undefined') {
       endSel.value = String(Math.min(nowH + 3, 23));
     })();
 
+    function currentPlace() { return places[currentIndex]; }
+
+    // 保存済み地点の読み込み（壊れたデータは無視する）
+    function loadSavedPlaces() {
+      try {
+        var arr = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        if (!Array.isArray(arr)) return [];
+        return arr.filter(function (p) {
+          return p && typeof p.name === 'string' && isFinite(Number(p.lat)) && isFinite(Number(p.lon));
+        }).map(function (p) {
+          return {
+            name: p.name,
+            sub: typeof p.sub === 'string' ? p.sub : '',
+            lat: Number(p.lat),
+            lon: Number(p.lon)
+          };
+        });
+      } catch (e) {
+        return [];
+      }
+    }
+
+    // 現在地（先頭）を除いた地点だけを保存する
+    function savePlaces() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(places.slice(1)));
+      } catch (e) { /* 保存できなくても動作は続ける */ }
+    }
+
+    function renderDots() {
+      dotsEl.innerHTML = '';
+      if (places.length <= 1) {
+        dotsEl.hidden = true;
+        return;
+      }
+      dotsEl.hidden = false;
+      places.forEach(function (p, i) {
+        var d = document.createElement('span');
+        d.className = 'dot' + (i === currentIndex ? ' active' : '');
+        dotsEl.appendChild(d);
+      });
+    }
+
+    function renderChips() {
+      chipsEl.innerHTML = '';
+      if (places.length <= 1) {
+        chipsEl.hidden = true;
+        return;
+      }
+      chipsEl.hidden = false;
+      places.slice(1).forEach(function (p, k) {
+        var idx = k + 1;
+        var chip = document.createElement('span');
+        chip.className = 'chip' + (idx === currentIndex ? ' active' : '');
+        chip.addEventListener('click', function () { switchTo(idx); });
+        var label = document.createElement('span');
+        label.textContent = p.name;
+        var x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'chip-x';
+        x.textContent = '×';
+        x.setAttribute('aria-label', p.name + 'を削除');
+        x.addEventListener('click', function (e) {
+          e.stopPropagation();
+          removePlace(idx);
+        });
+        chip.appendChild(label);
+        chip.appendChild(x);
+        chipsEl.appendChild(chip);
+      });
+    }
+
+    function switchTo(idx) {
+      if (idx < 0 || idx >= places.length) return; // 端では止まる（ループしない）
+      if (idx === currentIndex) return;
+      currentIndex = idx;
+      candidatesEl.innerHTML = '';
+      placeEl.textContent = currentPlace().name;
+      renderDots();
+      renderChips();
+      load();
+    }
+
+    function removePlace(idx) {
+      if (idx < 1 || idx >= places.length) return; // 現在地は削除不可
+      var wasCurrent = idx === currentIndex;
+      places.splice(idx, 1);
+      savePlaces();
+      if (wasCurrent) {
+        currentIndex = -1; // switchTo(0) を確実に実行させる
+        switchTo(0);
+      } else {
+        if (currentIndex > idx) currentIndex--;
+        renderDots();
+        renderChips();
+      }
+    }
+
+    function sameCoord(a, b) {
+      return Math.abs(a.lat - b.lat) < 1e-6 && Math.abs(a.lon - b.lon) < 1e-6;
+    }
+
+    // 検索で選んだ地点を追加する。登録済みなら追加せず切り替えだけ行う
+    function addOrSwitch(p) {
+      for (var i = 0; i < places.length; i++) {
+        if (sameCoord(places[i], p)) {
+          switchTo(i);
+          return;
+        }
+      }
+      places.push(p);
+      savePlaces();
+      currentIndex = -1; // switchTo を確実に実行させる
+      switchTo(places.length - 1);
+    }
+
     function render(json) {
       var result = judgeRange(json, dateSel.value, parseInt(startSel.value, 10), parseInt(endSel.value, 10));
-      placeEl.textContent = state.name;
+      placeEl.textContent = currentPlace().name;
       if (!result) {
         verdictEl.textContent = '―';
         tempsEl.textContent = '';
@@ -146,8 +270,9 @@ if (typeof document !== 'undefined') {
 
     function load() {
       statusEl.textContent = '';
-      var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + state.lat +
-        '&longitude=' + state.lon +
+      var p = currentPlace();
+      var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + p.lat +
+        '&longitude=' + p.lon +
         '&hourly=precipitation_probability,precipitation,weather_code,temperature_2m' +
         '&timezone=auto&forecast_days=7';
       fetch(url)
@@ -177,16 +302,16 @@ if (typeof document !== 'undefined') {
       }
       navigator.geolocation.getCurrentPosition(
         function (pos) {
-          state.lat = pos.coords.latitude;
-          state.lon = pos.coords.longitude;
-          reverseName(state.lat, state.lon).then(function (name) {
-            state.name = name;
-            load();
+          places[0].lat = pos.coords.latitude;
+          places[0].lon = pos.coords.longitude;
+          reverseName(places[0].lat, places[0].lon).then(function (name) {
+            places[0].name = name;
+            if (currentIndex === 0) load();
           });
         },
         function () {
           statusEl.textContent = '現在地を取得できませんでした';
-          load();
+          if (currentIndex === 0) load();
         },
         { timeout: 8000, maximumAge: 600000 }
       );
@@ -216,11 +341,13 @@ if (typeof document !== 'undefined') {
             btn.type = 'button';
             btn.textContent = region ? name + '（' + region + '）' : name;
             btn.addEventListener('click', function () {
-              state.lat = parseFloat(item.lat);
-              state.lon = parseFloat(item.lon);
-              state.name = name;
               candidatesEl.innerHTML = '';
-              load();
+              addOrSwitch({
+                name: name,
+                sub: region,
+                lat: parseFloat(item.lat),
+                lon: parseFloat(item.lon)
+              });
             });
             li.appendChild(btn);
             candidatesEl.appendChild(li);
@@ -244,9 +371,36 @@ if (typeof document !== 'undefined') {
       });
     });
 
+    // 表示エリアの左右スワイプ／ドラッグで地点を切り替える（閾値50px、横移動が縦より大きい場合のみ）
+    var swipeStart = null;
+    function swipeBegin(x, y) { swipeStart = { x: x, y: y }; }
+    function swipeFinish(x, y) {
+      if (!swipeStart) return;
+      var dx = x - swipeStart.x;
+      var dy = y - swipeStart.y;
+      swipeStart = null;
+      if (Math.abs(dx) < 50 || Math.abs(dx) <= Math.abs(dy)) return;
+      switchTo(dx < 0 ? currentIndex + 1 : currentIndex - 1);
+    }
+    displayEl.addEventListener('touchstart', function (e) {
+      var t = e.changedTouches[0];
+      swipeBegin(t.clientX, t.clientY);
+    }, { passive: true });
+    displayEl.addEventListener('touchend', function (e) {
+      var t = e.changedTouches[0];
+      swipeFinish(t.clientX, t.clientY);
+    }, { passive: true });
+    displayEl.addEventListener('mousedown', function (e) { swipeBegin(e.clientX, e.clientY); });
+    displayEl.addEventListener('mouseup', function (e) { swipeFinish(e.clientX, e.clientY); });
+
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(function () {});
     }
+
+    // 保存済み地点を復元してから開始する（初期表示は常に現在地）
+    places = places.concat(loadSavedPlaces());
+    renderDots();
+    renderChips();
 
     start();
   })();

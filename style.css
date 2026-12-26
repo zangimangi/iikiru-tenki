@@ -98,6 +98,19 @@ body.clear::after {
   margin: 0 auto;
 }
 
+/* 表示エリア（スワイプで地点切替） */
+.display {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  touch-action: pan-y; /* 縦スクロールはブラウザに任せ、横スワイプだけ拾う */
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .place {
   font-size: 32px;
   font-weight: 600;
@@ -106,6 +119,22 @@ body.clear::after {
   word-break: break-all;
   text-shadow: 0 1px 10px rgba(0, 40, 80, .25);
 }
+
+/* 地点ドット */
+.dots {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  min-height: 7px;
+}
+.dots[hidden] { display: none; }
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.45);
+}
+.dot.active { background: #fff; }
 
 .verdict {
   flex: 1;
@@ -185,6 +214,47 @@ body.clear::after {
   border: 1px solid rgba(23,48,63,.18);
   background: rgba(255,255,255,.95);
   color: #17303f;
+}
+
+/* 登録地点チップ */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.chips[hidden] { display: none; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 5px 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(23,48,63,.18);
+  background: rgba(255,255,255,.75);
+  color: #17303f;
+  font-size: 14px;
+  cursor: pointer;
+}
+.chip.active {
+  background: #fff;
+  border-color: rgba(23,48,63,.45);
+  font-weight: 600;
+}
+.chip-x {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(23,48,63,.14);
+  color: #17303f;
+  font-size: 13px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
 }
 
 .time-row {
