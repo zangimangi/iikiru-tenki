@@ -320,10 +320,10 @@ body.clear .bg::after {
   display: flex;
   align-items: center;
   justify-content: space-around;
-  gap: 8px;
+  gap: 6px;
   max-width: 560px;
   margin: 0 auto;
-  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
   background: rgba(18, 38, 58, .3);
   border-top: 1px solid rgba(255,255,255,.35);
   -webkit-backdrop-filter: blur(14px) saturate(1.4);
@@ -345,6 +345,9 @@ body.clear .bg::after {
   flex: 0 0 auto;
 }
 
+/* 更新処理中はボタンを半透明にして知らせる（アニメーションは追加しない） */
+.footer-btn.busy { opacity: .5; }
+
 /* 展開シェブロン: 開いているときは下向きになる */
 #expand-btn svg { transition: transform .34s ease; }
 #expand-btn.open svg { transform: rotate(180deg); }
@@ -353,7 +356,7 @@ body.clear .bg::after {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 14px;
+  padding: 10px 12px;
   border-radius: 999px;
   border: 1px solid rgba(255,255,255,.35);
   background: rgba(255,255,255,.18);

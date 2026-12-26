@@ -114,6 +114,7 @@ if (typeof document !== 'undefined') {
     var timeBtn = document.getElementById('time-btn');
     var presetBtn = document.getElementById('preset-now');
     var installBtn = document.getElementById('install-btn');
+    var refreshBtn = document.getElementById('refresh-btn');
     var installSheet = document.getElementById('install-sheet');
     var installCloseBtn = document.getElementById('install-close');
     var popupEl = document.getElementById('place-popup');
@@ -326,7 +327,7 @@ if (typeof document !== 'undefined') {
         '&longitude=' + p.lon +
         '&hourly=precipitation_probability,precipitation,weather_code,temperature_2m' +
         '&timezone=auto&forecast_days=7';
-      fetch(url)
+      return fetch(url)
         .then(function (r) { if (!r.ok) throw new Error('fetch failed'); return r.json(); })
         .then(render)
         .catch(function () { statusEl.textContent = '天気を取得できませんでした'; });
@@ -369,6 +370,13 @@ if (typeof document !== 'undefined') {
         { timeout: 8000, maximumAge: 600000 }
       );
     }
+
+    // 更新ボタン: ページ自体をリロードして、最新データの取り込みと画面リフレッシュを同時に行う
+    // （リロード後は初期表示＝現在地タブに戻る）
+    refreshBtn.addEventListener('click', function () {
+      refreshBtn.classList.add('busy');
+      location.reload();
+    });
 
     // 手動の場所検索（Open-Meteo Geocodingは日本語名で候補が返らないため Nominatim を使う）
     // 候補を選んだら afterPick（任意）を呼ぶ
