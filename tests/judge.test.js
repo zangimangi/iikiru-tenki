@@ -1,0 +1,121 @@
+'use strict';
+
+const assert = require('assert');
+const path = require('path');
+const { isRainHour, judgeRange, PRECIP_CODES } = require(path.join(__dirname, '..', 'app.js'));
+
+function makeJson(rows) {
+  // rows: [time, prob, precip, code, temp]
+  return {
+    hourly: {
+      time: rows.map(r => r[0]),
+      precipitation_probability: rows.map(r => r[1]),
+      precipitation: rows.map(r => r[2]),
+      weather_code: rows.map(r => r[3]),
+      temperature_2m: rows.map(r => r[4])
+    }
+  };
+}
+
+const DATE = '2026-12-26';
+let passed = 0;
+function check(name, fn) { fn(); passed++; console.log('ok - ' + name); }
+
+// 降水確率 21% ちょうど → 降る
+check('prob 21% exactly -> rain', () => {
+  const j = makeJson([[DATE + 'T13:00', 21, 0, 0, 10]]);
+  assert.strictEqual(judgeRange(j, DATE, 13, 13).rain, true);
+});
+
+// 降水確率 20%（降水量0・晴れコード）→ 降らない ※確率だけでは降るにならない
+check('prob 20%, precip 0, clear code -> no rain', () => {
+  const j = makeJson([[DATE + 'T13:00', 20, 0, 0, 10]]);
+  assert.strictEqual(judgeRange(j, DATE, 13, 13).rain, false);
+});
+
+// 降水確率 19% → 降らない
+check('prob 19% -> no rain', () => {
+  const j = makeJson([[DATE + 'T13:00', 19, 0, 1, 10]]);
+  assert.strictEqual(judgeRange(j, DATE, 13, 13).rain, false);
+});
+
+// 降水量 0.1mm ちょうど → 降る（確率が低くても）
+check('precip 0.1mm -> rain', () => {
+  const j = makeJson([[DATE + 'T13:00', 0, 0.1, 0, 10]]);
+  assert.strictEqual(judgeRange(j, DATE, 13, 13).rain, true);
+});
+
+// 降水量 0.09mm・確率20%・晴れ → 降らない
+check('precip 0.09mm, prob 20% -> no rain', () => {
+  const j = makeJson([[DATE + 'T13:00', 20, 0.09, 0, 10]]);
+  assert.strictEqual(judgeRange(j, DATE, 13, 13).rain, false);
+});
+
+// 降水系コード（61: 雨）→ 確率・降水量が0でも降る
+check('weather_code 61 -> rain', () => {
+  const j = makeJson([[DATE + 'T13:00', 0, 0, 61, 10]]);
+  assert.strictEqual(judgeRange(j, DATE, 13, 13).rain, true);
+});
+
+// 降水系コード一覧の代表値が全て降水扱い
+check('all precip codes are rain', () => {
+  PRECIP_CODES.forEach(c => {
+    assert.strictEqual(isRainHour({ prob: 0, precip: 0, code: c, temp: 0 }), true, 'code ' + c);
+  });
+});
+
+// 晴れコード 0/1/2 は降水扱いしない
+check('clear codes -> no rain', () => {
+  [0, 1, 2, 3, 45, 48].forEach(c => {
+    assert.strictEqual(isRainHour({ prob: 0, precip: 0, code: c, temp: 0 }), false, 'code ' + c);
+  });
+});
+
+// 範囲外の時間は無視する（範囲外だけ雨でも降らない）
+check('out-of-range hours ignored', () => {
+  const j = makeJson([
+    [DATE + 'T10:00', 100, 5, 61, 3],
+    [DATE + 'T13:00', 0, 0, 0, 10],
+    [DATE + 'T14:00', 0, 0, 0, 12],
+    [DATE + 'T20:00', 100, 5, 61, 20]
+  ]);
+  const r = judgeRange(j, DATE, 13, 14);
+  assert.strictEqual(r.rain, false);
+});
+
+// 別日のデータは無視する
+check('other date ignored', () => {
+  const j = makeJson([
+    ['2026-12-27T13:00', 100, 5, 61, 3],
+    [DATE + 'T13:00', 0, 0, 0, 10]
+  ]);
+  assert.strictEqual(judgeRange(j, DATE, 13, 13).rain, false);
+});
+
+// 最低・最高気温は範囲内のみで集計
+check('min/max temp only within range', () => {
+  const j = makeJson([
+    [DATE + 'T10:00', 0, 0, 0, -5],
+    [DATE + 'T13:00', 0, 0, 0, 8],
+    [DATE + 'T14:00', 0, 0, 0, 15],
+    [DATE + 'T15:00', 0, 0, 0, 11],
+    [DATE + 'T20:00', 0, 0, 0, 30]
+  ]);
+  const r = judgeRange(j, DATE, 13, 15);
+  assert.strictEqual(r.minTemp, 8);
+  assert.strictEqual(r.maxTemp, 15);
+});
+
+// 範囲内にデータがなければ null
+check('empty range -> null', () => {
+  const j = makeJson([[DATE + 'T13:00', 0, 0, 0, 10]]);
+  assert.strictEqual(judgeRange(j, DATE, 18, 20), null);
+});
+
+// null の確率・降水量は判定に使わない
+check('null prob/precip handled', () => {
+  assert.strictEqual(isRainHour({ prob: null, precip: null, code: 0, temp: 5 }), false);
+  assert.strictEqual(isRainHour({ prob: null, precip: null, code: 80, temp: 5 }), true);
+});
+
+console.log('\nAll ' + passed + ' tests passed.');

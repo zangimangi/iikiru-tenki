@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>降るか降らない</title>
+<meta name="theme-color" content="#46586a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body class="unknown">
+  <main class="app">
+    <p id="place" class="place">取得中</p>
+    <h1 id="verdict" class="verdict">…</h1>
+    <p id="temps" class="temps"></p>
+    <p id="status" class="status"></p>
+
+    <section class="controls">
+      <div class="search-row">
+        <input id="search-input" type="text" placeholder="場所を検索" autocomplete="off">
+        <button id="search-btn" type="button">検索</button>
+      </div>
+      <ul id="candidates" class="candidates"></ul>
+      <div class="time-row">
+        <select id="date-select" aria-label="日付"></select>
+        <select id="start-select" aria-label="開始時刻"></select>
+        <span class="tilde">〜</span>
+        <select id="end-select" aria-label="終了時刻"></select>
+      </div>
+    </section>
+    <p class="version">v1.0.0</p>
+  </main>
+<script src="app.js?v=1"></script>
+</body>
+</html>
