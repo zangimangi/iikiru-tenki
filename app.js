@@ -314,10 +314,10 @@ if (typeof document !== 'undefined') {
         tempsEl.textContent = '';
         var maxSpan = document.createElement('span');
         maxSpan.className = 'temp-max';
-        maxSpan.textContent = '最高 ' + Math.round(result.maxTemp) + '°';
+        maxSpan.textContent = '最高 ' + Math.round(result.maxTemp) + '℃';
         var minSpan = document.createElement('span');
         minSpan.className = 'temp-min';
-        minSpan.textContent = '最低 ' + Math.round(result.minTemp) + '°';
+        minSpan.textContent = '最低 ' + Math.round(result.minTemp) + '℃';
         tempsEl.appendChild(maxSpan);
         tempsEl.appendChild(document.createTextNode('　'));
         tempsEl.appendChild(minSpan);

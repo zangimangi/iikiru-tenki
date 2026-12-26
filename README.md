@@ -3,7 +3,7 @@
 指定した場所・時間に雨が「降る」か「降らない」かだけを言い切る、シンプルな天気予報アプリ。
 降水確率は画面に表示せず、裏側の判定にだけ使う。
 
-- 表示バージョン: v1.3.0
+- 表示バージョン: v1.3.1
 - ビルドなしの静的実装（HTML / CSS / JS のみ）
 
 ## 表示する情報
@@ -60,6 +60,6 @@ node tests/judge.test.js
 
 ## ファイル
 
-- `index.html` / `style.css` / `app.js` — 本体（アセットは `?v=5` で参照）
+- `index.html` / `style.css` / `app.js` — 本体（アセットは `?v=6` で参照）
 - `manifest.webmanifest` / `sw.js` / `icon.svg` — PWA
 - `tests/judge.test.js` — 判定ロジックの単体テスト
