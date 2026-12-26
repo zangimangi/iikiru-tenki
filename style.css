@@ -176,8 +176,8 @@ body.clear::after {
   text-shadow: 0 1px 8px rgba(0, 40, 80, .25);
 }
 /* 最高は赤、最低は青（グラデーション上でも読める明るめの色） */
-.temp-max { color: #ffa08f; }
-.temp-min { color: #9fd0ff; }
+.temp-max { color: #ff4d2e; }
+.temp-min { color: #1f9dff; }
 
 .status {
   font-size: 14px;

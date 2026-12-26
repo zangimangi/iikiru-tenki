@@ -219,7 +219,7 @@ if (typeof document !== 'undefined') {
     // 現在地は常にタブの一番左（places[0]）に固定し、ラベルでも現在地と分かるようにする
     function tabLabel(idx) {
       var p = places[idx];
-      return idx === 0 && p.name !== '現在地' ? p.name + '（現在地）' : p.name;
+      return idx === 0 && p.name !== '現在地' ? '現在地（' + p.name + '）' : p.name;
     }
     function renderNeighbors() {
       prevPlaceEl.textContent = currentIndex > 0 ? tabLabel(currentIndex - 1) : '';
