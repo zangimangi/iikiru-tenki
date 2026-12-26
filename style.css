@@ -4,28 +4,107 @@ html, body { height: 100%; }
 
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
-  transition: background-color .3s, color .3s;
+  color: #fff;
+  transition: background-color .3s;
+  overflow-x: hidden;
 }
-body.unknown { background: #eceff1; color: #263238; }
-body.rain { background: #46586a; color: #f5f8fa; }
-body.clear { background: #fff7e0; color: #33302a; }
+body.unknown { background: linear-gradient(180deg, #7d8ea0 0%, #54687c 100%); }
+body.rain { background: linear-gradient(180deg, #5a6b7d 0%, #38506b 55%, #243447 100%); }
+body.clear { background: linear-gradient(180deg, #3f97e3 0%, #79bdf0 55%, #bfe6fb 100%); }
+
+/* ===== 背景アニメーション（CSSのみ） ===== */
+
+/* 降る: 雨粒が斜めに流れる */
+body.rain::before,
+body.rain::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-repeat: repeat;
+  background-size: 280px 280px;
+}
+body.rain::before {
+  background-image: repeating-linear-gradient(100deg,
+    rgba(255,255,255,.16) 0, rgba(255,255,255,.16) 1px,
+    transparent 1px, transparent 110px);
+  animation: rain-fall .65s linear infinite;
+}
+body.rain::after {
+  background-image: repeating-linear-gradient(100deg,
+    rgba(255,255,255,.09) 0, rgba(255,255,255,.09) 1px,
+    transparent 1px, transparent 170px);
+  animation: rain-fall 1.05s linear infinite;
+}
+@keyframes rain-fall {
+  from { background-position: 0 -280px; }
+  to   { background-position: 0 0; }
+}
+
+/* 降らない: 雲がゆっくり横に流れる */
+body.clear::before,
+body.clear::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-repeat: no-repeat;
+}
+body.clear::before {
+  top: 4%;
+  height: 190px;
+  background-image:
+    radial-gradient(ellipse 170px 46px at 18% 38%, rgba(255,255,255,.65), rgba(255,255,255,0) 70%),
+    radial-gradient(ellipse 230px 58px at 66% 68%, rgba(255,255,255,.5), rgba(255,255,255,0) 70%),
+    radial-gradient(ellipse 130px 36px at 88% 22%, rgba(255,255,255,.55), rgba(255,255,255,0) 70%);
+  animation: cloud-drift 26s ease-in-out infinite alternate;
+}
+body.clear::after {
+  top: 30%;
+  height: 150px;
+  background-image:
+    radial-gradient(ellipse 200px 50px at 30% 55%, rgba(255,255,255,.38), rgba(255,255,255,0) 70%),
+    radial-gradient(ellipse 150px 40px at 78% 30%, rgba(255,255,255,.42), rgba(255,255,255,0) 70%);
+  animation: cloud-drift 40s ease-in-out infinite alternate-reverse;
+}
+@keyframes cloud-drift {
+  from { transform: translateX(-26px); }
+  to   { transform: translateX(26px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.rain::before,
+  body.rain::after,
+  body.clear::before,
+  body.clear::after {
+    animation: none;
+  }
+}
+
+/* ===== レイアウト ===== */
 
 .app {
+  position: relative;
+  z-index: 1;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: max(20px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  padding: max(24px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
   max-width: 560px;
   margin: 0 auto;
 }
 
 .place {
-  font-size: 20px;
+  font-size: 32px;
   font-weight: 600;
-  margin-top: 12px;
+  margin-top: 16px;
   text-align: center;
   word-break: break-all;
+  text-shadow: 0 1px 10px rgba(0, 40, 80, .25);
 }
 
 .verdict {
@@ -33,30 +112,46 @@ body.clear { background: #fff7e0; color: #33302a; }
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: clamp(64px, 21vw, 150px);
+  font-size: clamp(72px, 22vw, 160px);
   font-weight: 800;
   letter-spacing: .02em;
   line-height: 1.1;
   text-align: center;
   white-space: nowrap;
+  text-shadow: 0 2px 22px rgba(0, 40, 80, .28);
 }
 
 .temps {
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 600;
   min-height: 30px;
   text-align: center;
+  text-shadow: 0 1px 8px rgba(0, 40, 80, .25);
 }
 
 .status {
   font-size: 14px;
-  opacity: .75;
+  opacity: .85;
   min-height: 20px;
   margin-top: 6px;
   text-align: center;
+  text-shadow: 0 1px 6px rgba(0, 40, 80, .25);
 }
 
-.controls { width: 100%; margin-top: 18px; }
+/* ===== 操作エリア（下部の半透明カード） ===== */
+
+.controls {
+  width: 100%;
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: 20px;
+  background: rgba(255,255,255,.22);
+  border: 1px solid rgba(255,255,255,.38);
+  box-shadow: 0 8px 32px rgba(0, 30, 60, .14);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  color: #17303f;
+}
 
 .search-row { display: flex; gap: 8px; }
 .search-row input {
@@ -65,21 +160,21 @@ body.clear { background: #fff7e0; color: #33302a; }
   font-size: 16px;
   padding: 10px 12px;
   border-radius: 10px;
-  border: 1px solid rgba(128,128,128,.5);
-  background: rgba(255,255,255,.9);
-  color: #222;
+  border: 1px solid rgba(23,48,63,.18);
+  background: rgba(255,255,255,.92);
+  color: #17303f;
 }
 .search-row button, .time-row select {
   font-size: 16px;
   padding: 10px 12px;
   border-radius: 10px;
-  border: 1px solid rgba(128,128,128,.5);
-  background: rgba(255,255,255,.9);
-  color: #222;
+  border: 1px solid rgba(23,48,63,.18);
+  background: rgba(255,255,255,.92);
+  color: #17303f;
 }
 .search-row button { white-space: nowrap; }
 
-.candidates { list-style: none; margin-top: 8px; }
+.candidates { list-style: none; }
 .candidates li { margin-top: 6px; }
 .candidates button {
   width: 100%;
@@ -87,9 +182,9 @@ body.clear { background: #fff7e0; color: #33302a; }
   font-size: 16px;
   padding: 10px 12px;
   border-radius: 10px;
-  border: 1px solid rgba(128,128,128,.5);
+  border: 1px solid rgba(23,48,63,.18);
   background: rgba(255,255,255,.95);
-  color: #222;
+  color: #17303f;
 }
 
 .time-row {
@@ -99,10 +194,11 @@ body.clear { background: #fff7e0; color: #33302a; }
   margin-top: 12px;
 }
 .time-row select { flex: 1; min-width: 0; }
-.time-row .tilde { flex: 0 0 auto; }
+.time-row .tilde { flex: 0 0 auto; font-weight: 600; }
 
 .version {
   margin-top: 14px;
   font-size: 12px;
-  opacity: .5;
+  opacity: .65;
+  text-shadow: 0 1px 6px rgba(0, 40, 80, .25);
 }
