@@ -92,8 +92,8 @@ check('other date ignored', () => {
   assert.strictEqual(judgeRange(j, DATE, 13, 13).rain, false);
 });
 
-// 最低・最高気温は範囲内のみで集計
-check('min/max temp only within range', () => {
+// 最低・最高気温は指定範囲ではなく対象日の1日全体で集計する（判定は範囲内のみ）
+check('min/max temp from whole day, rain from range', () => {
   const j = makeJson([
     [DATE + 'T10:00', 0, 0, 0, -5],
     [DATE + 'T13:00', 0, 0, 0, 8],
@@ -102,8 +102,21 @@ check('min/max temp only within range', () => {
     [DATE + 'T20:00', 0, 0, 0, 30]
   ]);
   const r = judgeRange(j, DATE, 13, 15);
+  assert.strictEqual(r.rain, false);
+  assert.strictEqual(r.minTemp, -5);
+  assert.strictEqual(r.maxTemp, 30);
+});
+
+// 気温は別日のデータを含めない（対象日の1日分のみ）
+check('temps exclude other dates', () => {
+  const j = makeJson([
+    ['2026-12-27T10:00', 0, 0, 0, -20],
+    [DATE + 'T13:00', 0, 0, 0, 8],
+    ['2026-12-27T20:00', 0, 0, 0, 40]
+  ]);
+  const r = judgeRange(j, DATE, 13, 13);
   assert.strictEqual(r.minTemp, 8);
-  assert.strictEqual(r.maxTemp, 15);
+  assert.strictEqual(r.maxTemp, 8);
 });
 
 // 範囲内にデータがなければ null

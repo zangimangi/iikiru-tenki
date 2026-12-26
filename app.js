@@ -59,8 +59,17 @@ function judge(hours) {
   };
 }
 
+// 降る／降らないは指定範囲で判定し、最低・最高気温は対象日の1日全体（0〜23時）から集計する
 function judgeRange(json, dateStr, startHour, endHour) {
-  return judge(filterRange(buildHours(json), dateStr, startHour, endHour));
+  var hours = buildHours(json);
+  var ranged = judge(filterRange(hours, dateStr, startHour, endHour));
+  if (!ranged) return null;
+  var day = judge(filterRange(hours, dateStr, 0, 23));
+  return {
+    rain: ranged.rain,
+    minTemp: day ? day.minTemp : null,
+    maxTemp: day ? day.maxTemp : null
+  };
 }
 
 if (typeof module !== 'undefined' && module.exports) {
@@ -88,21 +97,25 @@ if (typeof document !== 'undefined') {
     var currentIndex = 0;
 
     var displayEl = document.getElementById('display');
+    var tabInner = document.getElementById('tab-inner');
     var placeEl = document.getElementById('place');
     var dotsEl = document.getElementById('dots');
-    var chipsEl = document.getElementById('chips');
     var verdictEl = document.getElementById('verdict');
     var tempsEl = document.getElementById('temps');
     var statusEl = document.getElementById('status');
     var dateSel = document.getElementById('date-select');
     var startSel = document.getElementById('start-select');
     var endSel = document.getElementById('end-select');
-    var searchInput = document.getElementById('search-input');
-    var searchBtn = document.getElementById('search-btn');
-    var candidatesEl = document.getElementById('candidates');
     var prevPlaceEl = document.getElementById('prev-place');
     var nextPlaceEl = document.getElementById('next-place');
+    var panelEl = document.getElementById('panel');
+    var expandBtn = document.getElementById('expand-btn');
     var placeBtn = document.getElementById('place-btn');
+    var timeBtn = document.getElementById('time-btn');
+    var presetBtn = document.getElementById('preset-now');
+    var installBtn = document.getElementById('install-btn');
+    var installSheet = document.getElementById('install-sheet');
+    var installCloseBtn = document.getElementById('install-close');
     var popupEl = document.getElementById('place-popup');
     var popupCloseBtn = document.getElementById('popup-close');
     var popupSearchInput = document.getElementById('popup-search-input');
@@ -186,35 +199,6 @@ if (typeof document !== 'undefined') {
       });
     }
 
-    function renderChips() {
-      chipsEl.innerHTML = '';
-      if (places.length <= 1) {
-        chipsEl.hidden = true;
-        return;
-      }
-      chipsEl.hidden = false;
-      places.slice(1).forEach(function (p, k) {
-        var idx = k + 1;
-        var chip = document.createElement('span');
-        chip.className = 'chip' + (idx === currentIndex ? ' active' : '');
-        chip.addEventListener('click', function () { switchTo(idx); });
-        var label = document.createElement('span');
-        label.textContent = p.name;
-        var x = document.createElement('button');
-        x.type = 'button';
-        x.className = 'chip-x';
-        x.textContent = '×';
-        x.setAttribute('aria-label', p.name + 'を削除');
-        x.addEventListener('click', function (e) {
-          e.stopPropagation();
-          removePlace(idx);
-        });
-        chip.appendChild(label);
-        chip.appendChild(x);
-        chipsEl.appendChild(chip);
-      });
-    }
-
     // 表示エリアの左右端に前／次の地点名を薄く出す（端ではその側を空にする）
     // 現在地は常にタブの一番左（places[0]）に固定し、ラベルでも現在地と分かるようにする
     function tabLabel(idx) {
@@ -258,13 +242,18 @@ if (typeof document !== 'undefined') {
     function switchTo(idx) {
       if (idx < 0 || idx >= places.length) return; // 端では止まる（ループしない）
       if (idx === currentIndex) return;
+      var dir = currentIndex === -1 ? 0 : (idx > currentIndex ? 1 : -1);
       currentIndex = idx;
-      candidatesEl.innerHTML = '';
       placeEl.textContent = tabLabel(currentIndex);
       renderDots();
-      renderChips();
       renderNeighbors();
       renderPlaceList();
+      // タブの中身を切替方向へスライドさせる
+      if (dir !== 0) {
+        tabInner.classList.remove('anim-next', 'anim-prev');
+        void tabInner.offsetWidth; // アニメーションを再発火させる
+        tabInner.classList.add(dir > 0 ? 'anim-next' : 'anim-prev');
+      }
       load();
     }
 
@@ -279,7 +268,6 @@ if (typeof document !== 'undefined') {
       } else {
         if (currentIndex > idx) currentIndex--;
         renderDots();
-        renderChips();
         renderNeighbors();
         renderPlaceList();
       }
@@ -383,7 +371,7 @@ if (typeof document !== 'undefined') {
     }
 
     // 手動の場所検索（Open-Meteo Geocodingは日本語名で候補が返らないため Nominatim を使う）
-    // カード側とポップアップ側で共用する。候補を選んだら afterPick（任意）を呼ぶ
+    // 候補を選んだら afterPick（任意）を呼ぶ
     function searchPlaces(inputEl, listEl, afterPick) {
       var q = inputEl.value.trim();
       if (!q) return;
@@ -426,10 +414,54 @@ if (typeof document !== 'undefined') {
         .catch(function () { statusEl.textContent = '場所を検索できませんでした'; });
     }
 
-    function search() { searchPlaces(searchInput, candidatesEl, null); }
+    // フッター上の展開パネル（時間指定）の開閉。シェブロンと時計アイコンの両方から切り替える
+    var panelOpen = false;
+    function setPanel(open) {
+      panelOpen = open;
+      panelEl.classList.toggle('open', open);
+      panelEl.setAttribute('aria-hidden', open ? 'false' : 'true');
+      expandBtn.classList.toggle('open', open);
+      expandBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    expandBtn.addEventListener('click', function () { setPanel(!panelOpen); });
+    timeBtn.addEventListener('click', function () { setPanel(!panelOpen); });
 
-    searchBtn.addEventListener('click', search);
-    searchInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') search(); });
+    // プリセット: 今日の現在時刻〜+3時間（23時まで）をセットして再判定
+    presetBtn.addEventListener('click', function () {
+      var now = new Date();
+      dateSel.value = fmtDate(now);
+      startSel.value = String(now.getHours());
+      endSel.value = String(Math.min(now.getHours() + 3, 23));
+      load();
+    });
+
+    // ホーム画面に追加: インストールプロンプトが使える環境ではそれを呼び、
+    // 使えない環境では共有メニューからの追加を案内するシートを出す。
+    // すでにホーム画面から起動している（standalone）場合はボタン自体を出さない
+    var deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      deferredPrompt = e;
+    });
+    window.addEventListener('appinstalled', function () {
+      deferredPrompt = null;
+      installBtn.hidden = true;
+    });
+    var isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true;
+    if (isStandalone) installBtn.hidden = true;
+    installBtn.addEventListener('click', function () {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(function () { deferredPrompt = null; });
+      } else {
+        installSheet.hidden = false;
+      }
+    });
+    installCloseBtn.addEventListener('click', function () { installSheet.hidden = true; });
+    installSheet.addEventListener('click', function (e) {
+      if (e.target === installSheet) installSheet.hidden = true;
+    });
 
     // 地点設定ポップアップの開閉
     function openPopup() {
@@ -488,7 +520,6 @@ if (typeof document !== 'undefined') {
     // 保存済み地点を復元してから開始する（初期表示は常に現在地）
     places = places.concat(loadSavedPlaces());
     renderDots();
-    renderChips();
     renderNeighbors();
     renderPlaceList();
 
