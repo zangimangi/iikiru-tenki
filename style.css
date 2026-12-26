@@ -95,7 +95,7 @@ body.clear .bg::after {
   body.clear .bg::after {
     animation: none;
   }
-  body, .panel, .track, .card, .footer-label { transition: none; }
+  body, .track, .card, .footer-label { transition: none; }
 }
 
 /* ===== レイアウト ===== */
@@ -277,69 +277,70 @@ body.clear .bg::after {
   opacity: .4;
 }
 
-/* 時間パネルを開いたらカード側の表示領域を縮め、気温がパネルに隠れないようにする */
-body.panel-open .app { padding-bottom: calc(252px + env(safe-area-inset-bottom)); }
+/* ===== 時間シートの入力欄（地点シートと共通の様式） ===== */
 
-/* ===== 展開パネル（フッターの上にスライドで開閉） ===== */
-
-.panel {
-  position: fixed;
-  left: 50%;
-  bottom: calc(102px + env(safe-area-inset-bottom));
-  z-index: 5;
-  width: min(560px, calc(100% - 24px));
-  transform: translate(-50%, calc(100% + 98px));
-  visibility: hidden;
-  transition: transform .34s ease, bottom .3s ease, visibility 0s linear .34s;
+.field { margin-bottom: 12px; }
+.field-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  color: rgba(23,48,63,.6);
+  margin-bottom: 5px;
 }
-.panel.open {
-  transform: translate(-50%, 0);
-  visibility: visible;
-  transition: transform .34s ease, bottom .3s ease, visibility 0s;
-}
-
-.time-panel {
-  padding: 14px;
-  border-radius: 20px;
-  background: rgba(255,255,255,.22);
-  border: 1px solid rgba(255,255,255,.38);
-  box-shadow: 0 8px 32px rgba(0, 30, 60, .14);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  backdrop-filter: blur(14px) saturate(1.4);
+.popup-panel select {
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  white-space: nowrap;
+  padding: 10px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(23,48,63,.22);
+  background: #fff;
   color: #17303f;
 }
 
 .time-row {
   display: grid;
-  grid-template-columns: 1.55fr .8fr auto .8fr;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 6px;
 }
-.time-row select {
-  width: 100%;
-  min-width: 0;
-  font-size: 16px;
-  white-space: nowrap;
-  padding: 10px 6px;
-  border-radius: 10px;
-  border: 1px solid rgba(23,48,63,.18);
-  background: rgba(255,255,255,.92);
-  color: #17303f;
-}
-.time-row .tilde { flex: 0 0 auto; font-weight: 600; }
-/* 日付ラベル（今日 12/26（土））がモバイル幅でも途切れないよう、日付欄だけ少し詰める */
-#date-select { font-size: 15px; padding-left: 4px; padding-right: 4px; }
+.time-row .tilde { font-weight: 600; color: #17303f; }
 
+/* クイック設定は通常の入力欄と分けて、補助操作として置く */
+.quick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(23,48,63,.12);
+}
+.quick-label { font-size: 13px; font-weight: 600; color: rgba(23,48,63,.6); }
 .preset-btn {
-  width: 100%;
-  margin-top: 12px;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
-  padding: 10px 12px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid #1976c9;
+  background: #fff;
+  color: #1976c9;
+  cursor: pointer;
+}
+
+/* 確定ボタンは最下部に置き、入力欄と役割を分ける */
+.apply-btn {
+  width: 100%;
+  margin-top: 14px;
+  font-size: 16px;
+  font-weight: 700;
+  padding: 12px;
+  border: none;
   border-radius: 10px;
-  border: 1px solid rgba(23,48,63,.18);
-  background: rgba(255,255,255,.92);
-  color: #17303f;
+  background: #1976c9;
+  color: #fff;
   cursor: pointer;
 }
 
@@ -402,25 +403,28 @@ body.panel-open .app { padding-bottom: calc(252px + env(safe-area-inset-bottom))
 
 /* ===== 検索（ポップアップ内） ===== */
 
-.search-row { display: flex; gap: 8px; }
+.search-row { display: flex; gap: 0; }
 .search-row input {
   flex: 1;
   min-width: 0;
   font-size: 16px;
   padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(23,48,63,.18);
-  background: rgba(255,255,255,.92);
+  border-radius: 10px 0 0 10px;
+  border: 1px solid rgba(23,48,63,.22);
+  border-right: none;
+  background: #fff;
   color: #17303f;
 }
 .search-row button {
   font-size: 16px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(23,48,63,.18);
-  background: rgba(255,255,255,.92);
-  color: #17303f;
+  font-weight: 600;
+  padding: 10px 16px;
+  border-radius: 0 10px 10px 0;
+  border: 1px solid #1976c9;
+  background: #1976c9;
+  color: #fff;
   white-space: nowrap;
+  cursor: pointer;
 }
 
 .candidates { list-style: none; }
@@ -439,15 +443,13 @@ body.panel-open .app { padding-bottom: calc(252px + env(safe-area-inset-bottom))
 /* 地点行の削除ボタン（ポップアップの一覧で使用） */
 .chip-x {
   flex: 0 0 auto;
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: none;
-  border-radius: 50%;
-  background: rgba(23,48,63,.14);
-  color: #17303f;
-  font-size: 13px;
-  line-height: 1;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(23,48,63,.55);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -475,9 +477,9 @@ body.panel-open .app { padding-bottom: calc(252px + env(safe-area-inset-bottom))
   overflow-y: auto;
   padding: 16px;
   border-radius: 20px;
-  background: rgba(255,255,255,.92);
-  border: 1px solid rgba(255,255,255,.6);
-  box-shadow: 0 12px 40px rgba(0, 20, 40, .3);
+  background: #f5f8fb;
+  border: 1px solid rgba(23,48,63,.08);
+  box-shadow: 0 10px 28px rgba(10, 30, 50, .22);
   color: #17303f;
 }
 
@@ -504,7 +506,66 @@ body.panel-open .app { padding-bottom: calc(252px + env(safe-area-inset-bottom))
   cursor: pointer;
 }
 
+.sheet-scroll { overflow-y: auto; min-height: 0; }
+
 .install-guide { font-size: 15px; line-height: 1.7; }
+
+/* ホーム追加の手順: 番号バッジ＋アイコン＋文のステップ表示 */
+.install-steps { list-style: none; }
+.install-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 2px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.install-step + .install-step { border-top: 1px solid rgba(23,48,63,.1); }
+.step-num {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #17303f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.step-icon {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(23,48,63,.08);
+  color: #17303f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.step-text { flex: 1; min-width: 0; }
+
+/* 地点ポップアップは下からスライドするシートにする（ホーム追加の案内シートは従来どおり中央） */
+.popup-overlay.sheet {
+  align-items: flex-end;
+  padding: 0;
+}
+.popup-overlay.sheet .popup-panel {
+  display: flex;
+  flex-direction: column;
+  max-width: 560px;
+  max-height: 82dvh;
+  border-radius: 20px 20px 0 0;
+  border-bottom: none;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  animation: sheet-up .32s ease;
+}
+@keyframes sheet-up {
+  from { transform: translateY(48px); opacity: .4; }
+  to   { transform: translateY(0); opacity: 1; }
+}
 
 /* ポップアップ内の地点一覧 */
 .place-list { list-style: none; margin-top: 12px; }
@@ -520,14 +581,21 @@ body.panel-open .app { padding-bottom: calc(252px + env(safe-area-inset-bottom))
   margin-top: 6px;
 }
 .place-row.active {
-  border: 2px solid rgba(23,48,63,.55);
-  background: rgba(23,48,63,.08);
+  border-color: rgba(25,118,201,.5);
+  background: rgba(31,157,255,.12);
   font-weight: 600;
-  padding: 8px 9px;
-}
-.place-row.is-home {
-  border-left: 5px solid #1f9dff;
-  background: rgba(31,157,255,.1);
 }
 .place-row-name { flex: 1; min-width: 0; font-size: 16px; cursor: pointer; overflow-wrap: break-word; }
+.place-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #1976c9;
+  color: #fff;
+}
 .place-note { font-size: 12px; color: rgba(23,48,63,.55); }

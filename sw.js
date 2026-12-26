@@ -1,11 +1,11 @@
 'use strict';
 
-var CACHE_NAME = 'furuka-furanai-v1.7.0-v15';
+var CACHE_NAME = 'iikiru-tenki-v1.8.0-v16';
 var ASSETS = [
   './',
   './index.html',
-  './style.css?v=15',
-  './app.js?v=15',
+  './style.css?v=16',
+  './app.js?v=16',
   './manifest.webmanifest',
   './icon.svg',
   './icon-180.png',
@@ -31,6 +31,19 @@ self.addEventListener('activate', function (e) {
 });
 
 self.addEventListener('fetch', function (e) {
+  // 画面のHTMLはネットワーク優先（古いキャッシュの版が残り続けるのを防ぐ）
+  if (e.request.mode === 'navigate') {
+    e.respondWith(
+      fetch(e.request).then(function (res) {
+        var copy = res.clone();
+        caches.open(CACHE_NAME).then(function (cache) { cache.put('./index.html', copy); });
+        return res;
+      }).catch(function () {
+        return caches.match('./index.html');
+      })
+    );
+    return;
+  }
   var url = new URL(e.request.url);
   // 天気・地名APIはキャッシュせず常にネットワーク
   if (url.hostname.indexOf('open-meteo.com') !== -1 || url.hostname.indexOf('bigdatacloud.net') !== -1) {

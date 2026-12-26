@@ -111,7 +111,8 @@ if (typeof module !== 'undefined' && module.exports) {
 if (typeof document !== 'undefined') {
   (function () {
     var TOKYO = { lat: 35.6895, lon: 139.6917, name: '東京' };
-    var STORAGE_KEY = 'furuka-furanai-places-v1';
+    var STORAGE_KEY = 'iikiru-tenki-places-v1';
+    var LEGACY_STORAGE_KEY = 'furuka-furanai-places-v1'; // リポジトリ名変更前のキー（引き継ぎ用）
     var CARD_GAP = 12; // style.css の .track の gap と合わせる
 
     // 地点リスト: 先頭は現在地（localStorageに保存しない・削除不可）、
@@ -130,9 +131,10 @@ if (typeof document !== 'undefined') {
     var dateSel = document.getElementById('date-select');
     var startSel = document.getElementById('start-select');
     var endSel = document.getElementById('end-select');
-    var panelEl = document.getElementById('panel');
+    var panelEl = document.getElementById('time-sheet');
+    var timeCloseBtn = document.getElementById('time-close');
+    var timeApplyBtn = document.getElementById('time-apply');
     var footerEl = document.getElementById('footer');
-    var menuBtn = document.getElementById('menu-btn');
     var placeBtn = document.getElementById('place-btn');
     var timeBtn = document.getElementById('time-btn');
     var presetBtn = document.getElementById('preset-now');
@@ -184,7 +186,9 @@ if (typeof document !== 'undefined') {
     // 保存済み地点の読み込み（壊れたデータは無視する）
     function loadSavedPlaces() {
       try {
-        var arr = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if (raw === null) raw = localStorage.getItem(LEGACY_STORAGE_KEY); // 旧キーがあれば引き継ぐ
+        var arr = JSON.parse(raw || '[]');
         if (!Array.isArray(arr)) return [];
         return arr.filter(function (p) {
           return p && typeof p.name === 'string' && isFinite(Number(p.lat)) && isFinite(Number(p.lon));
@@ -208,18 +212,23 @@ if (typeof document !== 'undefined') {
       } catch (e) { /* 保存できなくても動作は続ける */ }
     }
 
+    var appliedRange = null; // initAppliedRange() で初期化する
+    function initAppliedRange() {
+      appliedRange = { date: dateSel.value, start: parseInt(startSel.value, 10), end: parseInt(endSel.value, 10) };
+    }
+
     // 判定対象時間の表示文（全カード共通の補助情報）。例: 今日 21:00〜23:00
     function rangeText() {
-      var sel = dateSel.options[dateSel.selectedIndex];
-      var dayLabel = '';
-      if (sel) {
-        var now = new Date();
-        var tomorrow = fmtDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
-        if (sel.value === fmtDate(now)) dayLabel = '今日';
-        else if (sel.value === tomorrow) dayLabel = '明日';
-        else dayLabel = sel.textContent.replace(/^今日 /, '');
+      var now = new Date();
+      var dayLabel;
+      if (appliedRange.date === fmtDate(now)) dayLabel = '今日';
+      else if (appliedRange.date === fmtDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))) dayLabel = '明日';
+      else {
+        var parts = appliedRange.date.split('-');
+        var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        dayLabel = (d.getMonth() + 1) + '/' + d.getDate() + '（' + WEEK[d.getDay()] + '）';
       }
-      return dayLabel + ' ' + pad(parseInt(startSel.value, 10)) + ':00〜' + pad(parseInt(endSel.value, 10)) + ':00';
+      return dayLabel + ' ' + pad(appliedRange.start) + ':00〜' + pad(appliedRange.end) + ':00';
     }
 
     // 現在地は常にタブの一番左（places[0]）に固定し、ラベルでも現在地と分かるようにする
@@ -421,7 +430,7 @@ if (typeof document !== 'undefined') {
           .then(function (json) {
             // 取得中に地点構成が変わっていたら結果を捨てる
             if (places[idx] !== p) return;
-            var res = judgeRange(json, dateSel.value, parseInt(startSel.value, 10), parseInt(endSel.value, 10));
+            var res = judgeRange(json, appliedRange.date, appliedRange.start, appliedRange.end);
             if (res) res.currentTemp = currentTempOf(json);
             cardData[idx] = res;
             renderCard(idx);
@@ -528,28 +537,45 @@ if (typeof document !== 'undefined') {
         .catch(function () { statusEl.textContent = '場所を検索できませんでした'; });
     }
 
-    // フッターのラベルは常時表示（v1.7.0）。メニューボタンは先頭の項目として残すが、
-    // ラベル表示の切り替え機能は持たない
+    // フッターはアイコン＋ラベル常時表示の4ボタン（地点／時間／更新／ホームに追加）。
+    // メニューボタンは v1.8.0 で削除した
 
-    // フッター上の展開パネル（時間指定）の開閉。時計アイコンから切り替える
-    var panelOpen = false;
-    function setPanel(open) {
-      panelOpen = open;
-      document.body.classList.toggle('panel-open', open);
-      panelEl.classList.toggle('open', open);
-      panelEl.setAttribute('aria-hidden', open ? 'false' : 'true');
-      timeBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    // 時間シート（地点シートと共通デザインの下部シート）。
+    // 編集は「確定」を押すまで反映しない。閉じると確定済みの値に戻る
+    function syncSelectsFromApplied() {
+      dateSel.value = appliedRange.date;
+      startSel.value = String(appliedRange.start);
+      endSel.value = String(appliedRange.end);
     }
-    timeBtn.addEventListener('click', function () { setPanel(!panelOpen); });
+    function openTimeSheet() {
+      syncSelectsFromApplied();
+      panelEl.hidden = false;
+      timeBtn.setAttribute('aria-expanded', 'true');
+    }
+    function closeTimeSheet() {
+      syncSelectsFromApplied();
+      panelEl.hidden = true;
+      timeBtn.setAttribute('aria-expanded', 'false');
+    }
+    function applyTime() {
+      appliedRange = { date: dateSel.value, start: parseInt(startSel.value, 10), end: parseInt(endSel.value, 10) };
+      panelEl.hidden = true;
+      timeBtn.setAttribute('aria-expanded', 'false');
+      renderAllCards();
+      loadAll();
+    }
+    timeBtn.addEventListener('click', openTimeSheet);
+    timeCloseBtn.addEventListener('click', closeTimeSheet);
+    timeApplyBtn.addEventListener('click', applyTime);
+    panelEl.addEventListener('click', function (e) { if (e.target === panelEl) closeTimeSheet(); });
 
-    // プリセット: 今日の現在時刻〜+3時間（23時まで）をセットして再判定
+    // クイック設定: 現在時刻〜+3時間（23時まで）を即確定する
     presetBtn.addEventListener('click', function () {
       var now = new Date();
       dateSel.value = fmtDate(now);
       startSel.value = String(now.getHours());
       endSel.value = String(Math.min(now.getHours() + 3, 23));
-      renderAllCards();
-      loadAll();
+      applyTime();
     });
 
     // ホーム画面に追加:
@@ -574,21 +600,59 @@ if (typeof document !== 'undefined') {
     var isAndroid = /Android/.test(ua);
     var isMobile = isIOS || isAndroid ||
       (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-    function installGuideText() {
+    // ホーム追加の手順は、番号＋アイコン付きのステップで端末ごとに表示する
+    var ICON_SHARE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></svg>';
+    var ICON_DOTS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>';
+    var ICON_CHECK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/></svg>';
+    var ICON_ADD = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8.5v7M8.5 12h7"/></svg>';
+    function installSteps() {
       if (isIOS) {
-        return 'ブラウザ下部の共有ボタン（四角に上矢印のマーク）をタップし、「ホーム画面に追加」を選んでください。';
+        return [
+          { icon: ICON_SHARE, text: 'ブラウザ下部の共有ボタンをタップ' },
+          { icon: ICON_ADD, text: '「ホーム画面に追加」をタップ' },
+          { icon: ICON_CHECK, text: '右上の「追加」をタップ' }
+        ];
       }
       if (isAndroid) {
-        return 'ブラウザのメニュー（︙）を開き、「ホーム画面に追加」（または「アプリをインストール」）を選んでください。';
+        return [
+          { icon: ICON_DOTS, text: 'ブラウザ右上のメニューを開く' },
+          { icon: ICON_ADD, text: '「ホーム画面に追加」（または「アプリをインストール」）をタップ' },
+          { icon: ICON_CHECK, text: '「インストール」（または「追加」）をタップ' }
+        ];
       }
-      return 'ブラウザの共有メニューを開いて、「ホーム画面に追加」を選んでください。';
+      return [
+        { icon: ICON_SHARE, text: 'ブラウザの共有メニューを開く' },
+        { icon: ICON_ADD, text: '「ホーム画面に追加」を選ぶ' }
+      ];
+    }
+    function renderInstallSteps() {
+      installGuideEl.innerHTML = '';
+      installSteps().forEach(function (step, i) {
+        var li = document.createElement('li');
+        li.className = 'install-step';
+        var num = document.createElement('span');
+        num.className = 'step-num';
+        num.textContent = String(i + 1);
+        li.appendChild(num);
+        if (step.icon) {
+          var ic = document.createElement('span');
+          ic.className = 'step-icon';
+          ic.innerHTML = step.icon;
+          li.appendChild(ic);
+        }
+        var tx = document.createElement('span');
+        tx.className = 'step-text';
+        tx.textContent = step.text;
+        li.appendChild(tx);
+        installGuideEl.appendChild(li);
+      });
     }
     installBtn.addEventListener('click', function () {
       if (!isMobile && deferredPrompt) {
         deferredPrompt.prompt();
         deferredPrompt.userChoice.then(function () { deferredPrompt = null; });
       } else {
-        installGuideEl.textContent = installGuideText();
+        renderInstallSteps();
         installSheet.hidden = false;
       }
     });
@@ -597,27 +661,28 @@ if (typeof document !== 'undefined') {
       if (e.target === installSheet) installSheet.hidden = true;
     });
 
-    // ポップアップ内の地点一覧（先頭は現在地で削除不可、登録地点には×を付ける）
+    // シート内の地点一覧（先頭は現在地でバッジ付き・削除不可、登録地点にはゴミ箱アイコンを付ける）
     function renderPlaceList() {
       placeListEl.innerHTML = '';
       places.forEach(function (p, idx) {
         var li = document.createElement('li');
         li.className = 'place-row' + (idx === currentIndex ? ' active' : '') + (idx === 0 ? ' is-home' : '');
+        if (idx === 0) {
+          var badge = document.createElement('span');
+          badge.className = 'place-badge';
+          badge.innerHTML = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>現在地';
+          li.appendChild(badge);
+        }
         var label = document.createElement('span');
         label.className = 'place-row-name';
-        label.textContent = tabLabel(idx);
+        label.textContent = idx === 0 ? p.name : tabLabel(idx);
         label.addEventListener('click', function () { switchTo(idx); });
         li.appendChild(label);
-        if (idx === 0) {
-          var note = document.createElement('span');
-          note.className = 'place-note';
-          note.textContent = '削除不可';
-          li.appendChild(note);
-        } else {
+        if (idx !== 0) {
           var x = document.createElement('button');
           x.type = 'button';
           x.className = 'chip-x';
-          x.textContent = '×';
+          x.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10 11v6M14 11v6"/></svg>';
           x.setAttribute('aria-label', p.name + 'を削除');
           x.addEventListener('click', function () { removePlace(idx); });
           li.appendChild(x);
@@ -645,13 +710,11 @@ if (typeof document !== 'undefined') {
       if (e.key === 'Enter') searchPlaces(popupSearchInput, popupCandidatesEl, closePopup);
     });
 
-    [dateSel, startSel, endSel].forEach(function (sel) {
+    [startSel, endSel].forEach(function (sel) {
       sel.addEventListener('change', function () {
         if (parseInt(endSel.value, 10) < parseInt(startSel.value, 10)) {
           endSel.value = startSel.value;
         }
-        renderAllCards();
-        loadAll();
       });
     });
 
@@ -681,8 +744,18 @@ if (typeof document !== 'undefined') {
     window.addEventListener('resize', function () { updateTrack(false); });
 
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
+      var refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (refreshing) return;
+        refreshing = true;
+        location.reload();
+      });
+      navigator.serviceWorker.register('sw.js')
+        .then(function (reg) { if (reg.update) reg.update(); })
+        .catch(function () {});
     }
+
+    initAppliedRange();
 
     // 保存済み地点を復元してから開始する（初期表示は常に現在地）
     places = places.concat(loadSavedPlaces());

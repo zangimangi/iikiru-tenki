@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body class="unknown">
   <div class="bg" aria-hidden="true"></div>
@@ -22,24 +22,34 @@
     </section>
   </main>
 
-  <section id="panel" class="panel" aria-hidden="true">
-    <div class="time-panel">
-      <div class="time-row">
-        <select id="date-select" aria-label="日付"></select>
-        <select id="start-select" aria-label="開始時刻"></select>
-        <span class="tilde">〜</span>
-        <select id="end-select" aria-label="終了時刻"></select>
+  <div id="time-sheet" class="popup-overlay sheet" hidden>
+    <div class="popup-panel" role="dialog" aria-label="時間を指定">
+      <div class="popup-head">
+        <h2 class="popup-title">時間を指定</h2>
+        <button id="time-close" class="popup-close" type="button" aria-label="閉じる">×</button>
       </div>
-      <button id="preset-now" class="preset-btn" type="button">現在時刻〜3時間後</button>
+      <div class="field">
+        <label class="field-label" for="date-select">日付</label>
+        <select id="date-select" aria-label="日付"></select>
+      </div>
+      <div class="field">
+        <span class="field-label">時間</span>
+        <div class="time-row">
+          <select id="start-select" aria-label="開始時刻"></select>
+          <span class="tilde">〜</span>
+          <select id="end-select" aria-label="終了時刻"></select>
+        </div>
+      </div>
+      <div class="quick-row">
+        <span class="quick-label">クイック設定</span>
+        <button id="preset-now" class="preset-btn" type="button">現在時刻</button>
+      </div>
+      <button id="time-apply" class="apply-btn" type="button">確定</button>
     </div>
-  </section>
+  </div>
 
   <footer id="footer" class="footer">
     <div class="footer-buttons">
-    <button id="menu-btn" class="footer-btn" type="button" aria-label="メニュー">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-      <span class="footer-label">メニュー</span>
-    </button>
     <button id="place-btn" class="footer-btn" type="button" aria-label="地点を設定">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
       <span class="footer-label">地点</span>
@@ -57,10 +67,10 @@
       <span class="footer-label">ホームに追加</span>
     </button>
     </div>
-    <p class="version">v1.7.0</p>
+    <p class="version">v1.8.0</p>
   </footer>
 
-  <div id="place-popup" class="popup-overlay" hidden>
+  <div id="place-popup" class="popup-overlay sheet" hidden>
     <div class="popup-panel" role="dialog" aria-label="地点を設定">
       <div class="popup-head">
         <h2 class="popup-title">地点を設定</h2>
@@ -70,8 +80,10 @@
         <input id="popup-search-input" type="text" placeholder="場所を検索" autocomplete="off">
         <button id="popup-search-btn" type="button">検索</button>
       </div>
-      <ul id="popup-candidates" class="candidates"></ul>
-      <ul id="place-list" class="place-list"></ul>
+      <div class="sheet-scroll">
+        <ul id="popup-candidates" class="candidates"></ul>
+        <ul id="place-list" class="place-list"></ul>
+      </div>
     </div>
   </div>
 
@@ -81,9 +93,9 @@
         <h2 class="popup-title">ホーム画面に追加</h2>
         <button id="install-close" class="popup-close" type="button" aria-label="閉じる">×</button>
       </div>
-      <p id="install-guide" class="install-guide">ブラウザの共有メニューを開いて、「ホーム画面に追加」を選んでください。</p>
+      <ol id="install-guide" class="install-steps"></ol>
     </div>
   </div>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
