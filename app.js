@@ -37,13 +37,18 @@ function hourOf(timeStr) {
   return parseInt(String(timeStr).slice(11, 13), 10);
 }
 
-// 指定日・開始時〜終了時（両端含む）の時間だけを取り出す。時刻は地点のローカル時刻文字列で比較する
-function filterRange(hours, dateStr, startHour, endHour) {
+// 開始〜終了（両端含む、日付またぎ可）の時間だけを取り出す。
+// キーは地点ローカル時刻の 'YYYY-MM-DDTHH' で、文字列比較で範囲判定する
+function filterRange(hours, startKey, endKey) {
   return hours.filter(function (h) {
-    if (String(h.time).slice(0, 10) !== dateStr) return false;
-    var hh = hourOf(h.time);
-    return hh >= startHour && hh <= endHour;
+    var k = String(h.time).slice(0, 13);
+    return k >= startKey && k <= endKey;
   });
+}
+
+// 指定日の1日分だけを取り出す（最高・最低気温の集計用）
+function filterDay(hours, dateStr) {
+  return hours.filter(function (h) { return String(h.time).slice(0, 10) === dateStr; });
 }
 
 // 範囲内の時間から「降る/降らない」と最低・最高気温を決める。対象がなければ null
@@ -59,12 +64,12 @@ function judge(hours) {
   };
 }
 
-// 降る／降らないは指定範囲で判定し、最低・最高気温は対象日の1日全体（0〜23時）から集計する
-function judgeRange(json, dateStr, startHour, endHour) {
+// 降る／降らないは指定範囲（日付またぎ可）で判定し、最低・最高気温は開始日の1日全体から集計する
+function judgeRange(json, startKey, endKey, dayDate) {
   var hours = buildHours(json);
-  var ranged = judge(filterRange(hours, dateStr, startHour, endHour));
+  var ranged = judge(filterRange(hours, startKey, endKey));
   if (!ranged) return null;
-  var day = judge(filterRange(hours, dateStr, 0, 23));
+  var day = judge(filterDay(hours, dayDate));
   return {
     rain: ranged.rain,
     minTemp: day ? day.minTemp : null,
@@ -101,6 +106,7 @@ if (typeof module !== 'undefined' && module.exports) {
     isRainHour: isRainHour,
     buildHours: buildHours,
     filterRange: filterRange,
+    filterDay: filterDay,
     judge: judge,
     judgeRange: judgeRange,
     currentTempOf: currentTempOf
@@ -129,6 +135,7 @@ if (typeof document !== 'undefined') {
     var dotsEl = document.getElementById('dots');
     var statusEl = document.getElementById('status');
     var dateSel = document.getElementById('date-select');
+    var endDateSel = document.getElementById('end-date-select');
     var startSel = document.getElementById('start-select');
     var endSel = document.getElementById('end-select');
     var panelEl = document.getElementById('time-sheet');
@@ -138,6 +145,10 @@ if (typeof document !== 'undefined') {
     var placeBtn = document.getElementById('place-btn');
     var timeBtn = document.getElementById('time-btn');
     var presetBtn = document.getElementById('preset-now');
+    var preset6Btn = document.getElementById('preset-6h');
+    var preset12Btn = document.getElementById('preset-12h');
+    var preset24Btn = document.getElementById('preset-24h');
+    var searchResultsEl = document.getElementById('search-results');
     var installBtn = document.getElementById('install-btn');
     var refreshBtn = document.getElementById('refresh-btn');
     var installSheet = document.getElementById('install-sheet');
@@ -159,18 +170,21 @@ if (typeof document !== 'undefined') {
     // 日付セレクト: 今日〜6日後
     (function initDates() {
       var now = new Date();
-      for (var i = 0; i < 7; i++) {
-        var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
-        var opt = document.createElement('option');
-        opt.value = fmtDate(d);
-        opt.textContent = (i === 0 ? '今日 ' : '') + (d.getMonth() + 1) + '/' + d.getDate() + '（' + WEEK[d.getDay()] + '）';
-        dateSel.appendChild(opt);
-      }
+      [dateSel, endDateSel].forEach(function (sel) {
+        for (var i = 0; i < 7; i++) {
+          var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+          var opt = document.createElement('option');
+          opt.value = fmtDate(d);
+          opt.textContent = (i === 0 ? '今日 ' : '') + (d.getMonth() + 1) + '/' + d.getDate() + '（' + WEEK[d.getDay()] + '）';
+          sel.appendChild(opt);
+        }
+      });
     })();
 
-    // 時刻セレクト: 0〜23時。デフォルトは現在時刻〜+3時間（23時まで）
+    // 時刻セレクト: 0〜23時。デフォルトは現在時刻〜+3時間（21時以降は翌日にまたぐ）
     (function initHours() {
-      var nowH = new Date().getHours();
+      var nowDt = new Date();
+      var nowH = nowDt.getHours();
       [startSel, endSel].forEach(function (sel) {
         for (var h = 0; h < 24; h++) {
           var opt = document.createElement('option');
@@ -180,7 +194,12 @@ if (typeof document !== 'undefined') {
         }
       });
       startSel.value = String(nowH);
-      endSel.value = String(Math.min(nowH + 3, 23));
+      if (nowH + 3 <= 23) {
+        endSel.value = String(nowH + 3);
+      } else {
+        endSel.value = String(nowH + 3 - 24);
+        endDateSel.value = fmtDate(new Date(nowDt.getFullYear(), nowDt.getMonth(), nowDt.getDate() + 1));
+      }
     })();
 
     // 保存済み地点の読み込み（壊れたデータは無視する）
@@ -214,21 +233,26 @@ if (typeof document !== 'undefined') {
 
     var appliedRange = null; // initAppliedRange() で初期化する
     function initAppliedRange() {
-      appliedRange = { date: dateSel.value, start: parseInt(startSel.value, 10), end: parseInt(endSel.value, 10) };
+      appliedRange = {
+        startDate: dateSel.value, startHour: parseInt(startSel.value, 10),
+        endDate: endDateSel.value, endHour: parseInt(endSel.value, 10)
+      };
+    }
+    function rangeKey(dateStr, hour) { return dateStr + 'T' + pad(hour); }
+    function dayLabelFor(dateStr) {
+      var now = new Date();
+      if (dateStr === fmtDate(now)) return '今日';
+      if (dateStr === fmtDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))) return '明日';
+      var parts = dateStr.split('-');
+      var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      return (d.getMonth() + 1) + '/' + d.getDate() + '（' + WEEK[d.getDay()] + '）';
     }
 
-    // 判定対象時間の表示文（全カード共通の補助情報）。例: 今日 21:00〜23:00
+    // 判定対象時間の表示文（全カード共通の補助情報）。例: 今日 21:00〜23:00 / 今日 22:00〜明日 1:00
     function rangeText() {
-      var now = new Date();
-      var dayLabel;
-      if (appliedRange.date === fmtDate(now)) dayLabel = '今日';
-      else if (appliedRange.date === fmtDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))) dayLabel = '明日';
-      else {
-        var parts = appliedRange.date.split('-');
-        var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-        dayLabel = (d.getMonth() + 1) + '/' + d.getDate() + '（' + WEEK[d.getDay()] + '）';
-      }
-      return dayLabel + ' ' + pad(appliedRange.start) + ':00〜' + pad(appliedRange.end) + ':00';
+      var s = dayLabelFor(appliedRange.startDate) + ' ' + pad(appliedRange.startHour) + ':00〜';
+      if (appliedRange.endDate !== appliedRange.startDate) s += dayLabelFor(appliedRange.endDate) + ' ';
+      return s + pad(appliedRange.endHour) + ':00';
     }
 
     // 現在地は常にタブの一番左（places[0]）に固定し、ラベルでも現在地と分かるようにする
@@ -401,20 +425,68 @@ if (typeof document !== 'undefined') {
     }
 
     // 検索で選んだ地点を追加する。登録済みなら追加せず切り替えだけ行う
-    function addOrSwitch(p) {
+    function isRegistered(p) {
       for (var i = 0; i < places.length; i++) {
-        if (sameCoord(places[i], p)) {
-          switchTo(i);
-          return;
-        }
+        if (sameCoord(places[i], p)) return true;
       }
+      return false;
+    }
+
+    // 検索結果から登録だけを行う（表示の切り替えは登録済み一覧のタップで行う。重複登録はしない）
+    function registerPlace(p) {
+      if (isRegistered(p)) return;
       places.push(p);
       savePlaces();
       buildCards();
       renderDots();
       renderPlaceList();
       loadAll();
-      switchTo(places.length - 1);
+    }
+
+    // 直近の検索結果。状態（登録済みかどうか）は描画のたびに places と照合する
+    var lastCandidates = [];
+    var candidateMessage = null;
+    function renderCandidates() {
+      popupCandidatesEl.innerHTML = '';
+      searchResultsEl.hidden = false;
+      if (lastCandidates.length === 0) {
+        var li0 = document.createElement('li');
+        li0.className = 'candidate-empty';
+        li0.textContent = candidateMessage || '該当する地点がありません';
+        popupCandidatesEl.appendChild(li0);
+        return;
+      }
+      lastCandidates.forEach(function (p) {
+        var li = document.createElement('li');
+        li.className = 'candidate-row';
+        var nm = document.createElement('span');
+        nm.className = 'candidate-name';
+        nm.textContent = p.sub ? p.name + '（' + p.sub + '）' : p.name;
+        li.appendChild(nm);
+        if (isRegistered(p)) {
+          var chip = document.createElement('span');
+          chip.className = 'reg-chip';
+          chip.textContent = '登録済み';
+          li.appendChild(chip);
+        } else {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'add-btn';
+          btn.textContent = '＋追加';
+          btn.addEventListener('click', function () {
+            registerPlace(p);
+            renderCandidates();
+          });
+          li.appendChild(btn);
+        }
+        popupCandidatesEl.appendChild(li);
+      });
+    }
+    function clearCandidates() {
+      lastCandidates = [];
+      candidateMessage = null;
+      popupCandidatesEl.innerHTML = '';
+      searchResultsEl.hidden = true;
     }
 
     // 全地点の天気を並行取得し、各カードに表示する（時間指定は全カード共通）
@@ -430,7 +502,7 @@ if (typeof document !== 'undefined') {
           .then(function (json) {
             // 取得中に地点構成が変わっていたら結果を捨てる
             if (places[idx] !== p) return;
-            var res = judgeRange(json, appliedRange.date, appliedRange.start, appliedRange.end);
+            var res = judgeRange(json, rangeKey(appliedRange.startDate, appliedRange.startHour), rangeKey(appliedRange.endDate, appliedRange.endHour), appliedRange.startDate);
             if (res) res.currentTemp = currentTempOf(json);
             cardData[idx] = res;
             renderCard(idx);
@@ -495,7 +567,7 @@ if (typeof document !== 'undefined') {
 
     // 手動の場所検索（Open-Meteo Geocodingは日本語名で候補が返らないため Nominatim を使う）
     // 候補を選んだら afterPick（任意）を呼ぶ
-    function searchPlaces(inputEl, listEl, afterPick) {
+    function searchPlaces(inputEl) {
       var q = inputEl.value.trim();
       if (!q) return;
       var url = 'https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(q) +
@@ -503,7 +575,7 @@ if (typeof document !== 'undefined') {
       fetch(url)
         .then(function (r) { return r.json(); })
         .then(function (results) {
-          listEl.innerHTML = '';
+          lastCandidates = [];
           var seen = {};
           (results || []).forEach(function (item) {
             var addr = item.address || {};
@@ -513,26 +585,15 @@ if (typeof document !== 'undefined') {
             var key = name + '|' + region;
             if (!name || seen[key]) return;
             seen[key] = true;
-            var li = document.createElement('li');
-            var btn = document.createElement('button');
-            btn.type = 'button';
-            btn.textContent = region ? name + '（' + region + '）' : name;
-            btn.addEventListener('click', function () {
-              listEl.innerHTML = '';
-              addOrSwitch({
-                name: name,
-                sub: region,
-                lat: parseFloat(item.lat),
-                lon: parseFloat(item.lon)
-              });
-              if (afterPick) afterPick();
+            lastCandidates.push({
+              name: name,
+              sub: region,
+              lat: parseFloat(item.lat),
+              lon: parseFloat(item.lon)
             });
-            li.appendChild(btn);
-            listEl.appendChild(li);
           });
-          if (!results || results.length === 0 || listEl.children.length === 0) {
-            statusEl.textContent = '場所が見つかりませんでした';
-          }
+          candidateMessage = lastCandidates.length === 0 ? '該当する地点がありません' : null;
+          renderCandidates();
         })
         .catch(function () { statusEl.textContent = '場所を検索できませんでした'; });
     }
@@ -543,9 +604,10 @@ if (typeof document !== 'undefined') {
     // 時間シート（地点シートと共通デザインの下部シート）。
     // 編集は「確定」を押すまで反映しない。閉じると確定済みの値に戻る
     function syncSelectsFromApplied() {
-      dateSel.value = appliedRange.date;
-      startSel.value = String(appliedRange.start);
-      endSel.value = String(appliedRange.end);
+      dateSel.value = appliedRange.startDate;
+      startSel.value = String(appliedRange.startHour);
+      endDateSel.value = appliedRange.endDate;
+      endSel.value = String(appliedRange.endHour);
     }
     function openTimeSheet() {
       syncSelectsFromApplied();
@@ -558,7 +620,10 @@ if (typeof document !== 'undefined') {
       timeBtn.setAttribute('aria-expanded', 'false');
     }
     function applyTime() {
-      appliedRange = { date: dateSel.value, start: parseInt(startSel.value, 10), end: parseInt(endSel.value, 10) };
+      appliedRange = {
+        startDate: dateSel.value, startHour: parseInt(startSel.value, 10),
+        endDate: endDateSel.value, endHour: parseInt(endSel.value, 10)
+      };
       panelEl.hidden = true;
       timeBtn.setAttribute('aria-expanded', 'false');
       renderAllCards();
@@ -569,14 +634,21 @@ if (typeof document !== 'undefined') {
     timeApplyBtn.addEventListener('click', applyTime);
     panelEl.addEventListener('click', function (e) { if (e.target === panelEl) closeTimeSheet(); });
 
-    // クイック設定: 現在時刻〜+3時間（23時まで）を即確定する
-    presetBtn.addEventListener('click', function () {
-      var now = new Date();
-      dateSel.value = fmtDate(now);
-      startSel.value = String(now.getHours());
-      endSel.value = String(Math.min(now.getHours() + 3, 23));
+    // クイック設定: 現在時刻から指定時間後までを即確定する（日付またぎ可）
+    function applyQuick(hours) {
+      var start = new Date();
+      start.setMinutes(0, 0, 0);
+      var end = new Date(start.getTime() + hours * 3600000);
+      dateSel.value = fmtDate(start);
+      startSel.value = String(start.getHours());
+      endDateSel.value = fmtDate(end);
+      endSel.value = String(end.getHours());
       applyTime();
-    });
+    }
+    presetBtn.addEventListener('click', function () { applyQuick(3); }); // 「現在時刻」は従来どおり+3時間
+    preset6Btn.addEventListener('click', function () { applyQuick(6); });
+    preset12Btn.addEventListener('click', function () { applyQuick(12); });
+    preset24Btn.addEventListener('click', function () { applyQuick(24); });
 
     // ホーム画面に追加:
     // スマホでは端末に合わせた追加手順の案内シートを出す。
@@ -678,6 +750,17 @@ if (typeof document !== 'undefined') {
         label.textContent = idx === 0 ? p.name : tabLabel(idx);
         label.addEventListener('click', function () { switchTo(idx); });
         li.appendChild(label);
+        if (idx === currentIndex) {
+          var vb = document.createElement('span');
+          vb.className = 'place-badge viewing';
+          vb.textContent = '表示中';
+          li.appendChild(vb);
+        } else if (idx !== 0) {
+          var rc = document.createElement('span');
+          rc.className = 'reg-chip';
+          rc.textContent = '登録済み';
+          li.appendChild(rc);
+        }
         if (idx !== 0) {
           var x = document.createElement('button');
           x.type = 'button';
@@ -693,26 +776,26 @@ if (typeof document !== 'undefined') {
 
     // 地点設定ポップアップの開閉
     function openPopup() {
+      clearCandidates();
       renderPlaceList();
       popupEl.hidden = false;
     }
     function closePopup() {
       popupEl.hidden = true;
-      popupCandidatesEl.innerHTML = '';
+      clearCandidates();
     }
     placeBtn.addEventListener('click', openPopup);
     popupCloseBtn.addEventListener('click', closePopup);
     popupEl.addEventListener('click', function (e) { if (e.target === popupEl) closePopup(); });
-    popupSearchBtn.addEventListener('click', function () {
-      searchPlaces(popupSearchInput, popupCandidatesEl, closePopup);
-    });
+    popupSearchBtn.addEventListener('click', function () { searchPlaces(popupSearchInput); });
     popupSearchInput.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') searchPlaces(popupSearchInput, popupCandidatesEl, closePopup);
+      if (e.key === 'Enter') searchPlaces(popupSearchInput);
     });
 
-    [startSel, endSel].forEach(function (sel) {
+    [dateSel, startSel, endDateSel, endSel].forEach(function (sel) {
       sel.addEventListener('change', function () {
-        if (parseInt(endSel.value, 10) < parseInt(startSel.value, 10)) {
+        if (rangeKey(endDateSel.value, parseInt(endSel.value, 10)) < rangeKey(dateSel.value, parseInt(startSel.value, 10))) {
+          endDateSel.value = dateSel.value;
           endSel.value = startSel.value;
         }
       });

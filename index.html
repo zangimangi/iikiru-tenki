@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body class="unknown">
   <div class="bg" aria-hidden="true"></div>
@@ -29,20 +29,27 @@
         <button id="time-close" class="popup-close" type="button" aria-label="閉じる">×</button>
       </div>
       <div class="field">
-        <label class="field-label" for="date-select">日付</label>
-        <select id="date-select" aria-label="日付"></select>
+        <span class="field-label">開始</span>
+        <div class="time-row">
+          <select id="date-select" aria-label="開始日"></select>
+          <select id="start-select" aria-label="開始時刻"></select>
+        </div>
       </div>
       <div class="field">
-        <span class="field-label">時間</span>
+        <span class="field-label">終了</span>
         <div class="time-row">
-          <select id="start-select" aria-label="開始時刻"></select>
-          <span class="tilde">〜</span>
+          <select id="end-date-select" aria-label="終了日"></select>
           <select id="end-select" aria-label="終了時刻"></select>
         </div>
       </div>
       <div class="quick-row">
         <span class="quick-label">クイック設定</span>
-        <button id="preset-now" class="preset-btn" type="button">現在時刻</button>
+        <div class="quick-btns">
+          <button id="preset-now" class="preset-btn" type="button">現在時刻</button>
+          <button id="preset-6h" class="preset-btn" type="button">6時間</button>
+          <button id="preset-12h" class="preset-btn" type="button">12時間</button>
+          <button id="preset-24h" class="preset-btn" type="button">24時間</button>
+        </div>
       </div>
       <button id="time-apply" class="apply-btn" type="button">確定</button>
     </div>
@@ -67,7 +74,7 @@
       <span class="footer-label">ホームに追加</span>
     </button>
     </div>
-    <p class="version">v1.8.0</p>
+    <p class="version">v1.9.0</p>
   </footer>
 
   <div id="place-popup" class="popup-overlay sheet" hidden>
@@ -81,7 +88,11 @@
         <button id="popup-search-btn" type="button">検索</button>
       </div>
       <div class="sheet-scroll">
-        <ul id="popup-candidates" class="candidates"></ul>
+        <div id="search-results" hidden>
+          <p class="section-label">検索結果</p>
+          <ul id="popup-candidates" class="candidates"></ul>
+        </div>
+        <p class="section-label">登録済み地点</p>
         <ul id="place-list" class="place-list"></ul>
       </div>
     </div>
@@ -96,6 +107,6 @@
       <ol id="install-guide" class="install-steps"></ol>
     </div>
   </div>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>
