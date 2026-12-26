@@ -216,9 +216,14 @@ if (typeof document !== 'undefined') {
     }
 
     // 表示エリアの左右端に前／次の地点名を薄く出す（端ではその側を空にする）
+    // 現在地は常にタブの一番左（places[0]）に固定し、ラベルでも現在地と分かるようにする
+    function tabLabel(idx) {
+      var p = places[idx];
+      return idx === 0 && p.name !== '現在地' ? p.name + '（現在地）' : p.name;
+    }
     function renderNeighbors() {
-      prevPlaceEl.textContent = currentIndex > 0 ? places[currentIndex - 1].name : '';
-      nextPlaceEl.textContent = currentIndex < places.length - 1 ? places[currentIndex + 1].name : '';
+      prevPlaceEl.textContent = currentIndex > 0 ? tabLabel(currentIndex - 1) : '';
+      nextPlaceEl.textContent = currentIndex < places.length - 1 ? tabLabel(currentIndex + 1) : '';
     }
 
     // ポップアップ内の地点一覧（先頭は現在地で削除不可、登録地点には×を付ける）
@@ -229,7 +234,7 @@ if (typeof document !== 'undefined') {
         li.className = 'place-row' + (idx === currentIndex ? ' active' : '');
         var label = document.createElement('span');
         label.className = 'place-row-name';
-        label.textContent = idx === 0 && p.name !== '現在地' ? p.name + '（現在地）' : p.name;
+        label.textContent = tabLabel(idx);
         label.addEventListener('click', function () { switchTo(idx); });
         li.appendChild(label);
         if (idx === 0) {
