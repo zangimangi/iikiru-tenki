@@ -180,10 +180,34 @@ body.clear .bg::after {
   text-shadow: 0 2px 22px rgba(0, 40, 80, .28);
 }
 
-.card-temps {
-  font-size: 21px;
+/* 現在気温は判定の次に目立つ第二の情報。ラベルは控えめに、数値は中〜大サイズで。
+   影はごく弱くし、視認性は数値の大きさと太さで確保する */
+.card-now {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  margin-bottom: 10px;
+  text-align: center;
+}
+.card-now:empty { margin-bottom: 0; }
+.now-label {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: .1em;
+  opacity: .85;
+}
+.now-value {
+  font-size: clamp(28px, 8vw, 44px);
   font-weight: 700;
-  min-height: 30px;
+  line-height: 1.15;
+  text-shadow: 0 1px 6px rgba(0, 40, 80, .18);
+}
+
+.card-temps {
+  font-size: 16px;
+  font-weight: 700;
+  min-height: 23px;
   text-align: center;
 }
 

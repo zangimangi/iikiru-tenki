@@ -72,6 +72,27 @@ function judgeRange(json, dateStr, startHour, endHour) {
   };
 }
 
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+// 現在気温: 取得済みの時間別データから、その地点のローカル時刻での現在の時間帯の気温を取る。
+// 地点のローカル時刻はレスポンスの utc_offset_seconds から算出する（端末のタイムゾーンでは判定しない）。
+// 該当する時間帯のデータがなければ null
+function currentTempOf(json) {
+  if (!json || typeof json.utc_offset_seconds !== 'number') return null;
+  var hours = buildHours(json);
+  if (hours.length === 0) return null;
+  var local = new Date(Date.now() + json.utc_offset_seconds * 1000);
+  var key = local.getUTCFullYear() + '-' + pad2(local.getUTCMonth() + 1) + '-' + pad2(local.getUTCDate()) +
+    'T' + pad2(local.getUTCHours());
+  for (var i = 0; i < hours.length; i++) {
+    if (String(hours[i].time).slice(0, 13) === key) {
+      var t = hours[i].temp;
+      return (typeof t === 'number' && !isNaN(t)) ? t : null;
+    }
+  }
+  return null;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     PRECIP_CODES: PRECIP_CODES,
@@ -81,7 +102,8 @@ if (typeof module !== 'undefined' && module.exports) {
     buildHours: buildHours,
     filterRange: filterRange,
     judge: judge,
-    judgeRange: judgeRange
+    judgeRange: judgeRange,
+    currentTempOf: currentTempOf
   };
 }
 
@@ -219,17 +241,20 @@ if (typeof document !== 'undefined') {
         place.className = 'card-place';
         var verdict = document.createElement('h1');
         verdict.className = 'card-verdict';
+        var now = document.createElement('p');
+        now.className = 'card-now';
         var temps = document.createElement('p');
         temps.className = 'card-temps';
         card.appendChild(place);
         card.appendChild(verdict);
+        card.appendChild(now);
         card.appendChild(temps);
         card.addEventListener('click', function () {
           if (Date.now() < suppressTapUntil) return;
           if (idx !== currentIndex) switchTo(idx);
         });
         trackEl.appendChild(card);
-        return { root: card, place: place, verdict: verdict, temps: temps };
+        return { root: card, place: place, verdict: verdict, now: now, temps: temps };
       });
       cardData = places.map(function () { return undefined; });
       renderAllCards();
@@ -244,15 +269,31 @@ if (typeof document !== 'undefined') {
       var d = cardData[idx];
       if (d === undefined) {
         els.verdict.textContent = '…';
+        els.now.textContent = '';
         els.temps.textContent = '';
         return;
       }
       if (d === 'error' || d === null) {
         els.verdict.textContent = '―';
+        els.now.textContent = '';
         els.temps.textContent = '';
         return;
       }
       els.verdict.textContent = d.rain ? '降る' : '降らない';
+      // 現在気温は判定の下に第二の情報として出す。データが無ければ出さない
+      if (typeof d.currentTemp === 'number') {
+        els.now.textContent = '';
+        var nowLabel = document.createElement('span');
+        nowLabel.className = 'now-label';
+        nowLabel.textContent = '現在の気温';
+        var nowValue = document.createElement('span');
+        nowValue.className = 'now-value';
+        nowValue.textContent = Math.round(d.currentTemp) + '℃';
+        els.now.appendChild(nowLabel);
+        els.now.appendChild(nowValue);
+      } else {
+        els.now.textContent = '';
+      }
       if (d.minTemp !== null && d.maxTemp !== null) {
         // 左＝最高（赤）、右＝最低（青）
         els.temps.textContent = '';
@@ -359,7 +400,9 @@ if (typeof document !== 'undefined') {
           .then(function (json) {
             // 取得中に地点構成が変わっていたら結果を捨てる
             if (places[idx] !== p) return;
-            cardData[idx] = judgeRange(json, dateSel.value, parseInt(startSel.value, 10), parseInt(endSel.value, 10));
+            var res = judgeRange(json, dateSel.value, parseInt(startSel.value, 10), parseInt(endSel.value, 10));
+            if (res) res.currentTemp = currentTempOf(json);
+            cardData[idx] = res;
             renderCard(idx);
             if (idx === currentIndex) updateBodyClass();
           })
