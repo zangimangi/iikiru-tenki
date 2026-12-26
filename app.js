@@ -90,32 +90,34 @@ if (typeof document !== 'undefined') {
   (function () {
     var TOKYO = { lat: 35.6895, lon: 139.6917, name: '東京' };
     var STORAGE_KEY = 'furuka-furanai-places-v1';
+    var CARD_GAP = 12; // style.css の .track の gap と合わせる
 
     // 地点リスト: 先頭は現在地（localStorageに保存しない・削除不可）、
     // 以降は検索で追加した地点（localStorageに保存する）
     var places = [{ name: TOKYO.name, sub: '', lat: TOKYO.lat, lon: TOKYO.lon }];
     var currentIndex = 0;
+    // 地点ごとの取得結果（judgeRange の戻り値）。未取得は undefined、取得失敗は 'error'
+    var cardData = [];
+    var cardEls = [];
 
     var displayEl = document.getElementById('display');
-    var tabInner = document.getElementById('tab-inner');
-    var placeEl = document.getElementById('place');
+    var carouselEl = document.getElementById('carousel');
+    var trackEl = document.getElementById('track');
     var dotsEl = document.getElementById('dots');
-    var verdictEl = document.getElementById('verdict');
-    var tempsEl = document.getElementById('temps');
     var statusEl = document.getElementById('status');
     var dateSel = document.getElementById('date-select');
     var startSel = document.getElementById('start-select');
     var endSel = document.getElementById('end-select');
-    var prevPlaceEl = document.getElementById('prev-place');
-    var nextPlaceEl = document.getElementById('next-place');
     var panelEl = document.getElementById('panel');
-    var expandBtn = document.getElementById('expand-btn');
+    var footerEl = document.getElementById('footer');
+    var menuBtn = document.getElementById('menu-btn');
     var placeBtn = document.getElementById('place-btn');
     var timeBtn = document.getElementById('time-btn');
     var presetBtn = document.getElementById('preset-now');
     var installBtn = document.getElementById('install-btn');
     var refreshBtn = document.getElementById('refresh-btn');
     var installSheet = document.getElementById('install-sheet');
+    var installGuideEl = document.getElementById('install-guide');
     var installCloseBtn = document.getElementById('install-close');
     var popupEl = document.getElementById('place-popup');
     var popupCloseBtn = document.getElementById('popup-close');
@@ -157,8 +159,6 @@ if (typeof document !== 'undefined') {
       endSel.value = String(Math.min(nowH + 3, 23));
     })();
 
-    function currentPlace() { return places[currentIndex]; }
-
     // 保存済み地点の読み込み（壊れたデータは無視する）
     function loadSavedPlaces() {
       try {
@@ -186,6 +186,12 @@ if (typeof document !== 'undefined') {
       } catch (e) { /* 保存できなくても動作は続ける */ }
     }
 
+    // 現在地は常にタブの一番左（places[0]）に固定し、ラベルでも現在地と分かるようにする
+    function tabLabel(idx) {
+      var p = places[idx];
+      return idx === 0 && p.name !== '現在地' ? '現在地（' + p.name + '）' : p.name;
+    }
+
     function renderDots() {
       dotsEl.innerHTML = '';
       if (places.length <= 1) {
@@ -200,62 +206,110 @@ if (typeof document !== 'undefined') {
       });
     }
 
-    // 表示エリアの左右端に前／次の地点名を薄く出す（端ではその側を空にする）
-    // 現在地は常にタブの一番左（places[0]）に固定し、ラベルでも現在地と分かるようにする
-    function tabLabel(idx) {
-      var p = places[idx];
-      return idx === 0 && p.name !== '現在地' ? '現在地（' + p.name + '）' : p.name;
-    }
-    function renderNeighbors() {
-      prevPlaceEl.textContent = currentIndex > 0 ? tabLabel(currentIndex - 1) : '';
-      nextPlaceEl.textContent = currentIndex < places.length - 1 ? tabLabel(currentIndex + 1) : '';
+    /* ===== カルーセル ===== */
+
+    var suppressTapUntil = 0; // スワイプ直後のタップ（クリック）を誤って拾わないため
+
+    function buildCards() {
+      trackEl.innerHTML = '';
+      cardEls = places.map(function (p, idx) {
+        var card = document.createElement('article');
+        card.className = 'card';
+        var place = document.createElement('p');
+        place.className = 'card-place';
+        var verdict = document.createElement('h1');
+        verdict.className = 'card-verdict';
+        var temps = document.createElement('p');
+        temps.className = 'card-temps';
+        card.appendChild(place);
+        card.appendChild(verdict);
+        card.appendChild(temps);
+        card.addEventListener('click', function () {
+          if (Date.now() < suppressTapUntil) return;
+          if (idx !== currentIndex) switchTo(idx);
+        });
+        trackEl.appendChild(card);
+        return { root: card, place: place, verdict: verdict, temps: temps };
+      });
+      cardData = places.map(function () { return undefined; });
+      renderAllCards();
+      updateTrack(false);
     }
 
-    // ポップアップ内の地点一覧（先頭は現在地で削除不可、登録地点には×を付ける）
-    function renderPlaceList() {
-      placeListEl.innerHTML = '';
-      places.forEach(function (p, idx) {
-        var li = document.createElement('li');
-        li.className = 'place-row' + (idx === currentIndex ? ' active' : '');
-        var label = document.createElement('span');
-        label.className = 'place-row-name';
-        label.textContent = tabLabel(idx);
-        label.addEventListener('click', function () { switchTo(idx); });
-        li.appendChild(label);
-        if (idx === 0) {
-          var note = document.createElement('span');
-          note.className = 'place-note';
-          note.textContent = '削除不可';
-          li.appendChild(note);
-        } else {
-          var x = document.createElement('button');
-          x.type = 'button';
-          x.className = 'chip-x';
-          x.textContent = '×';
-          x.setAttribute('aria-label', p.name + 'を削除');
-          x.addEventListener('click', function () { removePlace(idx); });
-          li.appendChild(x);
-        }
-        placeListEl.appendChild(li);
-      });
+    function renderCard(idx) {
+      var els = cardEls[idx];
+      if (!els) return;
+      els.root.classList.toggle('active', idx === currentIndex);
+      els.place.textContent = tabLabel(idx);
+      var d = cardData[idx];
+      if (d === undefined) {
+        els.verdict.textContent = '…';
+        els.temps.textContent = '';
+        return;
+      }
+      if (d === 'error' || d === null) {
+        els.verdict.textContent = '―';
+        els.temps.textContent = '';
+        return;
+      }
+      els.verdict.textContent = d.rain ? '降る' : '降らない';
+      if (d.minTemp !== null && d.maxTemp !== null) {
+        // 左＝最高（赤）、右＝最低（青）
+        els.temps.textContent = '';
+        var maxSpan = document.createElement('span');
+        maxSpan.className = 'temp-max';
+        maxSpan.textContent = '最高 ' + Math.round(d.maxTemp) + '℃';
+        var minSpan = document.createElement('span');
+        minSpan.className = 'temp-min';
+        minSpan.textContent = '最低 ' + Math.round(d.minTemp) + '℃';
+        els.temps.appendChild(maxSpan);
+        els.temps.appendChild(document.createTextNode('　'));
+        els.temps.appendChild(minSpan);
+      } else {
+        els.temps.textContent = '';
+      }
+    }
+
+    function renderAllCards() {
+      for (var i = 0; i < cardEls.length; i++) renderCard(i);
+    }
+
+    // 背景は中央（現在）の地点の判定に連動させる
+    function updateBodyClass() {
+      var d = cardData[currentIndex];
+      if (d && d !== 'error' && d !== null) {
+        document.body.className = d.rain ? 'rain' : 'clear';
+      } else {
+        document.body.className = 'unknown';
+      }
+    }
+
+    // 現在のカードが中央に来るようトラックをスライドさせる
+    function updateTrack(animate) {
+      if (!cardEls.length) return;
+      var w = carouselEl.clientWidth;
+      var cardW = cardEls[0].root.offsetWidth;
+      if (!w || !cardW) return;
+      var x = (w - cardW) / 2 - currentIndex * (cardW + CARD_GAP);
+      if (animate === false) {
+        trackEl.style.transition = 'none';
+        trackEl.style.transform = 'translateX(' + x + 'px)';
+        void trackEl.offsetWidth;
+        trackEl.style.transition = '';
+      } else {
+        trackEl.style.transform = 'translateX(' + x + 'px)';
+      }
     }
 
     function switchTo(idx) {
       if (idx < 0 || idx >= places.length) return; // 端では止まる（ループしない）
       if (idx === currentIndex) return;
-      var dir = currentIndex === -1 ? 0 : (idx > currentIndex ? 1 : -1);
       currentIndex = idx;
-      placeEl.textContent = tabLabel(currentIndex);
       renderDots();
-      renderNeighbors();
+      renderAllCards();
       renderPlaceList();
-      // タブの中身を切替方向へスライドさせる
-      if (dir !== 0) {
-        tabInner.classList.remove('anim-next', 'anim-prev');
-        void tabInner.offsetWidth; // アニメーションを再発火させる
-        tabInner.classList.add(dir > 0 ? 'anim-next' : 'anim-prev');
-      }
-      load();
+      updateBodyClass();
+      updateTrack(true);
     }
 
     function removePlace(idx) {
@@ -263,15 +317,12 @@ if (typeof document !== 'undefined') {
       var wasCurrent = idx === currentIndex;
       places.splice(idx, 1);
       savePlaces();
-      if (wasCurrent) {
-        currentIndex = -1; // switchTo(0) を確実に実行させる
-        switchTo(0);
-      } else {
-        if (currentIndex > idx) currentIndex--;
-        renderDots();
-        renderNeighbors();
-        renderPlaceList();
-      }
+      if (currentIndex > idx) currentIndex--;
+      if (wasCurrent) currentIndex = 0;
+      buildCards();
+      renderDots();
+      renderPlaceList();
+      loadAll();
     }
 
     function sameCoord(a, b) {
@@ -288,49 +339,40 @@ if (typeof document !== 'undefined') {
       }
       places.push(p);
       savePlaces();
-      currentIndex = -1; // switchTo を確実に実行させる
+      buildCards();
+      renderDots();
+      renderPlaceList();
+      loadAll();
       switchTo(places.length - 1);
     }
 
-    function render(json) {
-      var result = judgeRange(json, dateSel.value, parseInt(startSel.value, 10), parseInt(endSel.value, 10));
-      placeEl.textContent = tabLabel(currentIndex);
-      if (!result) {
-        verdictEl.textContent = '―';
-        tempsEl.textContent = '';
-        document.body.className = 'unknown';
-        return;
-      }
-      verdictEl.textContent = result.rain ? '降る' : '降らない';
-      document.body.className = result.rain ? 'rain' : 'clear';
-      if (result.minTemp !== null && result.maxTemp !== null) {
-        // 左＝最高（赤）、右＝最低（青）
-        tempsEl.textContent = '';
-        var maxSpan = document.createElement('span');
-        maxSpan.className = 'temp-max';
-        maxSpan.textContent = '最高 ' + Math.round(result.maxTemp) + '℃';
-        var minSpan = document.createElement('span');
-        minSpan.className = 'temp-min';
-        minSpan.textContent = '最低 ' + Math.round(result.minTemp) + '℃';
-        tempsEl.appendChild(maxSpan);
-        tempsEl.appendChild(document.createTextNode('　'));
-        tempsEl.appendChild(minSpan);
-      } else {
-        tempsEl.textContent = '';
-      }
-    }
-
-    function load() {
+    // 全地点の天気を並行取得し、各カードに表示する（時間指定は全カード共通）
+    function loadAll() {
       statusEl.textContent = '';
-      var p = currentPlace();
-      var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + p.lat +
-        '&longitude=' + p.lon +
-        '&hourly=precipitation_probability,precipitation,weather_code,temperature_2m' +
-        '&timezone=auto&forecast_days=7';
-      return fetch(url)
-        .then(function (r) { if (!r.ok) throw new Error('fetch failed'); return r.json(); })
-        .then(render)
-        .catch(function () { statusEl.textContent = '天気を取得できませんでした'; });
+      places.forEach(function (p, idx) {
+        var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + p.lat +
+          '&longitude=' + p.lon +
+          '&hourly=precipitation_probability,precipitation,weather_code,temperature_2m' +
+          '&timezone=auto&forecast_days=7';
+        fetch(url)
+          .then(function (r) { if (!r.ok) throw new Error('fetch failed'); return r.json(); })
+          .then(function (json) {
+            // 取得中に地点構成が変わっていたら結果を捨てる
+            if (places[idx] !== p) return;
+            cardData[idx] = judgeRange(json, dateSel.value, parseInt(startSel.value, 10), parseInt(endSel.value, 10));
+            renderCard(idx);
+            if (idx === currentIndex) updateBodyClass();
+          })
+          .catch(function () {
+            if (places[idx] !== p) return;
+            cardData[idx] = 'error';
+            renderCard(idx);
+            if (idx === currentIndex) {
+              updateBodyClass();
+              statusEl.textContent = '天気を取得できませんでした';
+            }
+          });
+      });
     }
 
     // BigDataCloud で現在地の地名を引く（失敗したら「現在地」）
@@ -349,7 +391,7 @@ if (typeof document !== 'undefined') {
     function start() {
       if (!navigator.geolocation) {
         statusEl.textContent = '現在地を取得できませんでした';
-        load();
+        loadAll();
         return;
       }
       navigator.geolocation.getCurrentPosition(
@@ -358,14 +400,14 @@ if (typeof document !== 'undefined') {
           places[0].lon = pos.coords.longitude;
           reverseName(places[0].lat, places[0].lon).then(function (name) {
             places[0].name = name;
-            renderNeighbors();
+            renderCard(0);
             renderPlaceList();
-            if (currentIndex === 0) load();
+            loadAll();
           });
         },
         function () {
           statusEl.textContent = '現在地を取得できませんでした';
-          if (currentIndex === 0) load();
+          loadAll();
         },
         { timeout: 8000, maximumAge: 600000 }
       );
@@ -422,16 +464,24 @@ if (typeof document !== 'undefined') {
         .catch(function () { statusEl.textContent = '場所を検索できませんでした'; });
     }
 
-    // フッター上の展開パネル（時間指定）の開閉。シェブロンと時計アイコンの両方から切り替える
+    // メニューボタン: フッターを展開して各アイコンの名称を見せるだけのもの（他の機能は持たない）
+    var labelsOpen = false;
+    function setLabels(open) {
+      labelsOpen = open;
+      footerEl.classList.toggle('labels-open', open);
+      document.body.classList.toggle('labels-open', open);
+      menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    menuBtn.addEventListener('click', function () { setLabels(!labelsOpen); });
+
+    // フッター上の展開パネル（時間指定）の開閉。時計アイコンから切り替える
     var panelOpen = false;
     function setPanel(open) {
       panelOpen = open;
       panelEl.classList.toggle('open', open);
       panelEl.setAttribute('aria-hidden', open ? 'false' : 'true');
-      expandBtn.classList.toggle('open', open);
-      expandBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      timeBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
-    expandBtn.addEventListener('click', function () { setPanel(!panelOpen); });
     timeBtn.addEventListener('click', function () { setPanel(!panelOpen); });
 
     // プリセット: 今日の現在時刻〜+3時間（23時まで）をセットして再判定
@@ -440,11 +490,12 @@ if (typeof document !== 'undefined') {
       dateSel.value = fmtDate(now);
       startSel.value = String(now.getHours());
       endSel.value = String(Math.min(now.getHours() + 3, 23));
-      load();
+      loadAll();
     });
 
-    // ホーム画面に追加: インストールプロンプトが使える環境ではそれを呼び、
-    // 使えない環境では共有メニューからの追加を案内するシートを出す。
+    // ホーム画面に追加:
+    // スマホでは端末に合わせた追加手順の案内シートを出す。
+    // PC等でインストールプロンプトが使える場合のみそれを呼び出す。
     // すでにホーム画面から起動している（standalone）場合はボタン自体を出さない
     var deferredPrompt = null;
     window.addEventListener('beforeinstallprompt', function (e) {
@@ -458,11 +509,27 @@ if (typeof document !== 'undefined') {
     var isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
       window.navigator.standalone === true;
     if (isStandalone) installBtn.hidden = true;
+
+    var ua = navigator.userAgent || '';
+    var isIOS = /iPhone|iPad|iPod/.test(ua);
+    var isAndroid = /Android/.test(ua);
+    var isMobile = isIOS || isAndroid ||
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    function installGuideText() {
+      if (isIOS) {
+        return 'ブラウザ下部の共有ボタン（四角に上矢印のマーク）をタップし、「ホーム画面に追加」を選んでください。';
+      }
+      if (isAndroid) {
+        return 'ブラウザのメニュー（︙）を開き、「ホーム画面に追加」（または「アプリをインストール」）を選んでください。';
+      }
+      return 'ブラウザの共有メニューを開いて、「ホーム画面に追加」を選んでください。';
+    }
     installBtn.addEventListener('click', function () {
-      if (deferredPrompt) {
+      if (!isMobile && deferredPrompt) {
         deferredPrompt.prompt();
         deferredPrompt.userChoice.then(function () { deferredPrompt = null; });
       } else {
+        installGuideEl.textContent = installGuideText();
         installSheet.hidden = false;
       }
     });
@@ -470,6 +537,35 @@ if (typeof document !== 'undefined') {
     installSheet.addEventListener('click', function (e) {
       if (e.target === installSheet) installSheet.hidden = true;
     });
+
+    // ポップアップ内の地点一覧（先頭は現在地で削除不可、登録地点には×を付ける）
+    function renderPlaceList() {
+      placeListEl.innerHTML = '';
+      places.forEach(function (p, idx) {
+        var li = document.createElement('li');
+        li.className = 'place-row' + (idx === currentIndex ? ' active' : '');
+        var label = document.createElement('span');
+        label.className = 'place-row-name';
+        label.textContent = tabLabel(idx);
+        label.addEventListener('click', function () { switchTo(idx); });
+        li.appendChild(label);
+        if (idx === 0) {
+          var note = document.createElement('span');
+          note.className = 'place-note';
+          note.textContent = '削除不可';
+          li.appendChild(note);
+        } else {
+          var x = document.createElement('button');
+          x.type = 'button';
+          x.className = 'chip-x';
+          x.textContent = '×';
+          x.setAttribute('aria-label', p.name + 'を削除');
+          x.addEventListener('click', function () { removePlace(idx); });
+          li.appendChild(x);
+        }
+        placeListEl.appendChild(li);
+      });
+    }
 
     // 地点設定ポップアップの開閉
     function openPopup() {
@@ -495,11 +591,11 @@ if (typeof document !== 'undefined') {
         if (parseInt(endSel.value, 10) < parseInt(startSel.value, 10)) {
           endSel.value = startSel.value;
         }
-        load();
+        loadAll();
       });
     });
 
-    // 表示エリアの左右スワイプ／ドラッグで地点を切り替える（閾値50px、横移動が縦より大きい場合のみ）
+    // カルーセルの左右スワイプ／ドラッグで地点を切り替える（閾値50px、横移動が縦より大きい場合のみ）
     var swipeStart = null;
     function swipeBegin(x, y) { swipeStart = { x: x, y: y }; }
     function swipeFinish(x, y) {
@@ -508,6 +604,7 @@ if (typeof document !== 'undefined') {
       var dy = y - swipeStart.y;
       swipeStart = null;
       if (Math.abs(dx) < 50 || Math.abs(dx) <= Math.abs(dy)) return;
+      suppressTapUntil = Date.now() + 350;
       switchTo(dx < 0 ? currentIndex + 1 : currentIndex - 1);
     }
     displayEl.addEventListener('touchstart', function (e) {
@@ -521,14 +618,16 @@ if (typeof document !== 'undefined') {
     displayEl.addEventListener('mousedown', function (e) { swipeBegin(e.clientX, e.clientY); });
     displayEl.addEventListener('mouseup', function (e) { swipeFinish(e.clientX, e.clientY); });
 
+    window.addEventListener('resize', function () { updateTrack(false); });
+
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(function () {});
     }
 
     // 保存済み地点を復元してから開始する（初期表示は常に現在地）
     places = places.concat(loadSavedPlaces());
+    buildCards();
     renderDots();
-    renderNeighbors();
     renderPlaceList();
 
     start();

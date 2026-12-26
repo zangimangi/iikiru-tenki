@@ -1,13 +1,13 @@
 'use strict';
 
-var CACHE_NAME = 'furuka-furanai-v1.4.1-v11';
+var CACHE_NAME = 'furuka-furanai-v1.5.0-v12';
 var ASSETS = [
   './',
   './index.html',
-  './style.css?v=11',
-  './app.js?v=11',
+  './style.css?v=12',
+  './app.js?v=12',
   './manifest.webmanifest',
-  './icon.svg'
+  './icon.svg',
 ];
 
 self.addEventListener('install', function (e) {

@@ -92,12 +92,10 @@ body.clear .bg::after {
   body.rain .bg::before,
   body.rain .bg::after,
   body.clear .bg::before,
-  body.clear .bg::after,
-  .tab-inner.anim-next,
-  .tab-inner.anim-prev {
+  body.clear .bg::after {
     animation: none;
   }
-  body, .panel, #expand-btn svg { transition: none; }
+  body, .panel, .track, .card, .footer-label { transition: none; }
 }
 
 /* ===== レイアウト ===== */
@@ -109,12 +107,12 @@ body.clear .bg::after {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: max(20px, env(safe-area-inset-top)) 16px calc(92px + env(safe-area-inset-bottom));
+  padding: max(20px, env(safe-area-inset-top)) 16px calc(108px + env(safe-area-inset-bottom));
   max-width: 560px;
   margin: 0 auto;
 }
 
-/* ===== 地点タブ（表示エリアの枠組み） ===== */
+/* ===== 地点タブ（カルーセル） ===== */
 
 .display {
   position: relative;
@@ -122,57 +120,45 @@ body.clear .bg::after {
   width: 100%;
   display: flex;
   flex-direction: column;
-  padding: 18px 14px 20px;
-  border-radius: 24px;
-  border: 1px solid rgba(255,255,255,.42);
-  background: rgba(255,255,255,.08);
-  box-shadow: 0 10px 34px rgba(0, 30, 60, .13);
+}
+
+/* カルーセルの表示窓。前後のカードが両側に少し覗く */
+.carousel {
+  flex: 1;
+  width: 100%;
   overflow: hidden;
+  display: flex;
   touch-action: pan-y; /* 縦スクロールはブラウザに任せ、横スワイプだけ拾う */
   cursor: grab;
   -webkit-user-select: none;
   user-select: none;
 }
 
-/* タブの中身（切替時にスライドアニメーションする） */
-.tab-inner {
-  flex: 1;
+.track {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
   width: 100%;
+  transition: transform .3s ease;
+  will-change: transform;
+}
+
+/* 地点カード。中央は不透明、両側は半透明で覗く。塗りは薄く、重い枠は付けない */
+.card {
+  flex: 0 0 78%;
   display: flex;
   flex-direction: column;
   align-items: center;
+  padding: 18px 14px 20px;
+  border-radius: 24px;
+  background: rgba(255,255,255,.13);
+  opacity: .45;
+  transition: opacity .3s ease;
 }
-.tab-inner.anim-next { animation: tab-next .3s ease; }
-.tab-inner.anim-prev { animation: tab-prev .3s ease; }
-@keyframes tab-next {
-  from { transform: translateX(56px); opacity: 0; }
-  to   { transform: translateX(0); opacity: 1; }
-}
-@keyframes tab-prev {
-  from { transform: translateX(-56px); opacity: 0; }
-  to   { transform: translateX(0); opacity: 1; }
-}
+.card.active { opacity: 1; }
 
-/* 左右端の前／次の地点名（薄表示、操作は邪魔しない） */
-.neighbor {
-  position: absolute;
-  top: 22px;
-  max-width: 28%;
-  font-size: 15px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  opacity: .5;
-  pointer-events: none;
-  text-shadow: 0 1px 8px rgba(0, 40, 80, .25);
-  z-index: 1;
-}
-.neighbor-prev { left: 12px; }
-.neighbor-next { right: 12px; }
-
-.place {
-  font-size: 32px;
+.card-place {
+  font-size: 30px;
   font-weight: 600;
   margin-top: 2px;
   text-align: center;
@@ -180,11 +166,33 @@ body.clear .bg::after {
   text-shadow: 0 1px 10px rgba(0, 40, 80, .25);
 }
 
-/* 地点ドット */
+.card-verdict {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(36px, 11.5vw, 72px);
+  font-weight: 800;
+  letter-spacing: .02em;
+  line-height: 1.1;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 2px 22px rgba(0, 40, 80, .28);
+}
+
+.card-temps {
+  font-size: 21px;
+  font-weight: 700;
+  min-height: 30px;
+  text-align: center;
+}
+
+/* 地点ドット（カード群の下） */
 .dots {
   display: flex;
   gap: 6px;
-  margin-top: 10px;
+  justify-content: center;
+  margin-top: 14px;
   min-height: 7px;
 }
 .dots[hidden] { display: none; }
@@ -195,27 +203,6 @@ body.clear .bg::after {
   background: rgba(255,255,255,.45);
 }
 .dot.active { background: #fff; }
-
-.verdict {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: clamp(72px, 22vw, 160px);
-  font-weight: 800;
-  letter-spacing: .02em;
-  line-height: 1.1;
-  text-align: center;
-  white-space: nowrap;
-  text-shadow: 0 2px 22px rgba(0, 40, 80, .28);
-}
-
-.temps {
-  font-size: 21px;
-  font-weight: 700;
-  min-height: 30px;
-  text-align: center;
-}
 /* 最高は赤、最低は青。背景に侵食されないよう濃い影を重ねて文字を立たせる */
 .temp-max {
   color: #ff4d2e;
@@ -243,11 +230,13 @@ body.clear .bg::after {
   text-shadow: 0 1px 6px rgba(0, 40, 80, .25);
 }
 
+/* バージョン表記はフッター内最下部に小さく中央寄せで置く */
 .version {
-  margin-top: 14px;
-  font-size: 12px;
+  margin-top: 2px;
+  font-size: 10px;
+  line-height: 1.4;
+  text-align: center;
   opacity: .65;
-  text-shadow: 0 1px 6px rgba(0, 40, 80, .25);
 }
 
 /* ===== 展開パネル（フッターの上にスライドで開閉） ===== */
@@ -255,17 +244,17 @@ body.clear .bg::after {
 .panel {
   position: fixed;
   left: 50%;
-  bottom: calc(70px + env(safe-area-inset-bottom));
+  bottom: calc(84px + env(safe-area-inset-bottom));
   z-index: 5;
   width: min(560px, calc(100% - 24px));
-  transform: translate(-50%, calc(100% + 84px));
+  transform: translate(-50%, calc(100% + 98px));
   visibility: hidden;
-  transition: transform .34s ease, visibility 0s linear .34s;
+  transition: transform .34s ease, bottom .3s ease, visibility 0s linear .34s;
 }
 .panel.open {
   transform: translate(-50%, 0);
   visibility: visible;
-  transition: transform .34s ease, visibility 0s;
+  transition: transform .34s ease, bottom .3s ease, visibility 0s;
 }
 
 .time-panel {
@@ -318,9 +307,7 @@ body.clear .bg::after {
   bottom: 0;
   z-index: 6;
   display: flex;
-  align-items: center;
-  justify-content: space-around;
-  gap: 6px;
+  flex-direction: column;
   max-width: 560px;
   margin: 0 auto;
   padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
@@ -330,43 +317,53 @@ body.clear .bg::after {
   backdrop-filter: blur(14px) saturate(1.4);
 }
 
+.footer-buttons {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-around;
+  gap: 6px;
+  width: 100%;
+}
+
+/* フッターのボタンはアイコンのみ。囲う丸や文字ラベルは通常時出さない */
 .footer-btn {
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid rgba(255,255,255,.35);
-  background: rgba(255,255,255,.18);
+  padding: 8px 10px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
   color: #fff;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex: 0 0 auto;
+  -webkit-tap-highlight-color: transparent;
 }
+.footer-btn[hidden] { display: none; }
 
 /* 更新処理中はボタンを半透明にして知らせる（アニメーションは追加しない） */
 .footer-btn.busy { opacity: .5; }
 
-/* 展開シェブロン: 開いているときは下向きになる */
-#expand-btn svg { transition: transform .34s ease; }
-#expand-btn.open svg { transform: rotate(180deg); }
-
-.install-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(255,255,255,.35);
-  background: rgba(255,255,255,.18);
-  color: #fff;
-  font-size: 14px;
+/* メニュー展開時だけ、各アイコンの下に小さく名称を出す */
+.footer-label {
+  font-size: 10px;
   font-weight: 600;
+  line-height: 1.3;
   white-space: nowrap;
-  cursor: pointer;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height .3s ease, opacity .3s ease, margin-top .3s ease;
 }
-.install-btn[hidden] { display: none; }
+.footer.labels-open .footer-label {
+  max-height: 14px;
+  opacity: 1;
+  margin-top: 3px;
+}
+
+/* メニュー展開でフッターが背高くなる分、展開パネルを上にずらす */
+body.labels-open .panel { bottom: calc(104px + env(safe-area-inset-bottom)); }
 
 /* ===== 検索（ポップアップ内） ===== */
 
