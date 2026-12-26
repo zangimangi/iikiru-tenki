@@ -208,6 +208,20 @@ if (typeof document !== 'undefined') {
       } catch (e) { /* 保存できなくても動作は続ける */ }
     }
 
+    // 判定対象時間の表示文（全カード共通の補助情報）。例: 今日 21:00〜23:00
+    function rangeText() {
+      var sel = dateSel.options[dateSel.selectedIndex];
+      var dayLabel = '';
+      if (sel) {
+        var now = new Date();
+        var tomorrow = fmtDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+        if (sel.value === fmtDate(now)) dayLabel = '今日';
+        else if (sel.value === tomorrow) dayLabel = '明日';
+        else dayLabel = sel.textContent.replace(/^今日 /, '');
+      }
+      return dayLabel + ' ' + pad(parseInt(startSel.value, 10)) + ':00〜' + pad(parseInt(endSel.value, 10)) + ':00';
+    }
+
     // 現在地は常にタブの一番左（places[0]）に固定し、ラベルでも現在地と分かるようにする
     function tabLabel(idx) {
       var p = places[idx];
@@ -239,22 +253,28 @@ if (typeof document !== 'undefined') {
         card.className = 'card';
         var place = document.createElement('p');
         place.className = 'card-place';
+        var main = document.createElement('div');
+        main.className = 'card-main';
         var verdict = document.createElement('h1');
         verdict.className = 'card-verdict';
+        var range = document.createElement('p');
+        range.className = 'card-range';
         var now = document.createElement('p');
         now.className = 'card-now';
         var temps = document.createElement('p');
         temps.className = 'card-temps';
+        main.appendChild(verdict);
+        main.appendChild(range);
+        main.appendChild(now);
+        main.appendChild(temps);
         card.appendChild(place);
-        card.appendChild(verdict);
-        card.appendChild(now);
-        card.appendChild(temps);
+        card.appendChild(main);
         card.addEventListener('click', function () {
           if (Date.now() < suppressTapUntil) return;
           if (idx !== currentIndex) switchTo(idx);
         });
         trackEl.appendChild(card);
-        return { root: card, place: place, verdict: verdict, now: now, temps: temps };
+        return { root: card, place: place, verdict: verdict, range: range, now: now, temps: temps };
       });
       cardData = places.map(function () { return undefined; });
       renderAllCards();
@@ -266,6 +286,7 @@ if (typeof document !== 'undefined') {
       if (!els) return;
       els.root.classList.toggle('active', idx === currentIndex);
       els.place.textContent = tabLabel(idx);
+      els.range.textContent = rangeText();
       var d = cardData[idx];
       if (d === undefined) {
         els.verdict.textContent = '…';
@@ -507,20 +528,14 @@ if (typeof document !== 'undefined') {
         .catch(function () { statusEl.textContent = '場所を検索できませんでした'; });
     }
 
-    // メニューボタン: フッターを展開して各アイコンの名称を見せるだけのもの（他の機能は持たない）
-    var labelsOpen = false;
-    function setLabels(open) {
-      labelsOpen = open;
-      footerEl.classList.toggle('labels-open', open);
-      document.body.classList.toggle('labels-open', open);
-      menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    }
-    menuBtn.addEventListener('click', function () { setLabels(!labelsOpen); });
+    // フッターのラベルは常時表示（v1.7.0）。メニューボタンは先頭の項目として残すが、
+    // ラベル表示の切り替え機能は持たない
 
     // フッター上の展開パネル（時間指定）の開閉。時計アイコンから切り替える
     var panelOpen = false;
     function setPanel(open) {
       panelOpen = open;
+      document.body.classList.toggle('panel-open', open);
       panelEl.classList.toggle('open', open);
       panelEl.setAttribute('aria-hidden', open ? 'false' : 'true');
       timeBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -533,6 +548,7 @@ if (typeof document !== 'undefined') {
       dateSel.value = fmtDate(now);
       startSel.value = String(now.getHours());
       endSel.value = String(Math.min(now.getHours() + 3, 23));
+      renderAllCards();
       loadAll();
     });
 
@@ -586,7 +602,7 @@ if (typeof document !== 'undefined') {
       placeListEl.innerHTML = '';
       places.forEach(function (p, idx) {
         var li = document.createElement('li');
-        li.className = 'place-row' + (idx === currentIndex ? ' active' : '');
+        li.className = 'place-row' + (idx === currentIndex ? ' active' : '') + (idx === 0 ? ' is-home' : '');
         var label = document.createElement('span');
         label.className = 'place-row-name';
         label.textContent = tabLabel(idx);
@@ -634,6 +650,7 @@ if (typeof document !== 'undefined') {
         if (parseInt(endSel.value, 10) < parseInt(startSel.value, 10)) {
           endSel.value = startSel.value;
         }
+        renderAllCards();
         loadAll();
       });
     });

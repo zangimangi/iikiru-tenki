@@ -1,11 +1,11 @@
 'use strict';
 
-var CACHE_NAME = 'furuka-furanai-v1.6.1-v14';
+var CACHE_NAME = 'furuka-furanai-v1.7.0-v15';
 var ASSETS = [
   './',
   './index.html',
-  './style.css?v=14',
-  './app.js?v=14',
+  './style.css?v=15',
+  './app.js?v=15',
   './manifest.webmanifest',
   './icon.svg',
   './icon-180.png',

@@ -107,7 +107,8 @@ body.clear .bg::after {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: max(20px, env(safe-area-inset-top)) 16px calc(108px + env(safe-area-inset-bottom));
+  padding: max(20px, env(safe-area-inset-top)) 16px calc(126px + env(safe-area-inset-bottom));
+  transition: padding-bottom .3s ease;
   max-width: 560px;
   margin: 0 auto;
 }
@@ -151,7 +152,7 @@ body.clear .bg::after {
   align-items: center;
   padding: 18px 14px 20px;
   border-radius: 24px;
-  background: rgba(255,255,255,.13);
+  background: rgba(16, 38, 58, .34);
   opacity: .45;
   transition: opacity .3s ease;
 }
@@ -166,18 +167,33 @@ body.clear .bg::after {
   text-shadow: 0 1px 10px rgba(0, 40, 80, .25);
 }
 
-.card-verdict {
+.card-main {
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.card-verdict {
   font-size: clamp(36px, 11.5vw, 72px);
   font-weight: 800;
   letter-spacing: .02em;
   line-height: 1.1;
   text-align: center;
   white-space: nowrap;
-  text-shadow: 0 2px 22px rgba(0, 40, 80, .28);
+  text-shadow: 0 1px 10px rgba(0, 40, 80, .22);
+}
+
+/* 判定対象時間は判定より目立たせない補助情報として、判定の直下に置く */
+.card-range {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  opacity: .88;
+  text-align: center;
 }
 
 /* 現在気温は判定の次に目立つ第二の情報。ラベルは控えめに、数値は中〜大サイズで。
@@ -187,7 +203,7 @@ body.clear .bg::after {
   flex-direction: column;
   align-items: center;
   gap: 1px;
-  margin-bottom: 10px;
+  margin-top: 6px;
   text-align: center;
 }
 .card-now:empty { margin-bottom: 0; }
@@ -201,14 +217,15 @@ body.clear .bg::after {
   font-size: clamp(28px, 8vw, 44px);
   font-weight: 700;
   line-height: 1.15;
-  text-shadow: 0 1px 6px rgba(0, 40, 80, .18);
+  text-shadow: 0 1px 4px rgba(0, 40, 80, .15);
 }
 
 .card-temps {
-  font-size: 16px;
-  font-weight: 700;
-  min-height: 23px;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 20px;
   text-align: center;
+  opacity: .92;
 }
 
 /* 地点ドット（カード群の下） */
@@ -216,8 +233,9 @@ body.clear .bg::after {
   display: flex;
   gap: 6px;
   justify-content: center;
+  align-items: center;
   margin-top: 14px;
-  min-height: 7px;
+  min-height: 11px;
 }
 .dots[hidden] { display: none; }
 .dot {
@@ -226,23 +244,19 @@ body.clear .bg::after {
   border-radius: 50%;
   background: rgba(255,255,255,.45);
 }
-.dot.active { background: #fff; }
+.dot.active {
+  width: 11px;
+  height: 11px;
+  background: #fff;
+}
 /* 最高は赤、最低は青。背景に侵食されないよう濃い影を重ねて文字を立たせる */
 .temp-max {
-  color: #ff4d2e;
-  text-shadow:
-    0 0 3px rgba(70, 8, 0, .55),
-    0 1px 3px rgba(70, 8, 0, .7),
-    0 2px 10px rgba(0, 25, 55, .55),
-    0 0 14px rgba(0, 25, 55, .35);
+  color: #ff6a4d;
+  text-shadow: 0 1px 3px rgba(40, 10, 0, .35);
 }
 .temp-min {
-  color: #1f9dff;
-  text-shadow:
-    0 0 3px rgba(0, 22, 66, .55),
-    0 1px 3px rgba(0, 22, 66, .7),
-    0 2px 10px rgba(0, 25, 55, .55),
-    0 0 14px rgba(0, 25, 55, .35);
+  color: #4db2ff;
+  text-shadow: 0 1px 3px rgba(0, 20, 50, .35);
 }
 
 .status {
@@ -257,18 +271,21 @@ body.clear .bg::after {
 /* バージョン表記はフッター内最下部に小さく中央寄せで置く */
 .version {
   margin-top: 2px;
-  font-size: 10px;
+  font-size: 9px;
   line-height: 1.4;
   text-align: center;
-  opacity: .65;
+  opacity: .4;
 }
+
+/* 時間パネルを開いたらカード側の表示領域を縮め、気温がパネルに隠れないようにする */
+body.panel-open .app { padding-bottom: calc(252px + env(safe-area-inset-bottom)); }
 
 /* ===== 展開パネル（フッターの上にスライドで開閉） ===== */
 
 .panel {
   position: fixed;
   left: 50%;
-  bottom: calc(84px + env(safe-area-inset-bottom));
+  bottom: calc(102px + env(safe-area-inset-bottom));
   z-index: 5;
   width: min(560px, calc(100% - 24px));
   transform: translate(-50%, calc(100% + 98px));
@@ -293,21 +310,25 @@ body.clear .bg::after {
 }
 
 .time-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1.55fr .8fr auto .8fr;
   align-items: center;
   gap: 6px;
 }
 .time-row select {
-  flex: 1;
+  width: 100%;
   min-width: 0;
   font-size: 16px;
-  padding: 10px 12px;
+  white-space: nowrap;
+  padding: 10px 6px;
   border-radius: 10px;
   border: 1px solid rgba(23,48,63,.18);
   background: rgba(255,255,255,.92);
   color: #17303f;
 }
 .time-row .tilde { flex: 0 0 auto; font-weight: 600; }
+/* 日付ラベル（今日 12/26（土））がモバイル幅でも途切れないよう、日付欄だけ少し詰める */
+#date-select { font-size: 15px; padding-left: 4px; padding-right: 4px; }
 
 .preset-btn {
   width: 100%;
@@ -349,9 +370,9 @@ body.clear .bg::after {
   width: 100%;
 }
 
-/* フッターのボタンはアイコンのみ。囲う丸や文字ラベルは通常時出さない */
+/* フッターのボタンはアイコン＋ラベルを常時表示し、幅と間隔を統一する */
 .footer-btn {
-  padding: 8px 10px;
+  padding: 8px 4px;
   border: none;
   border-radius: 0;
   background: transparent;
@@ -361,7 +382,8 @@ body.clear .bg::after {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  flex: 0 0 auto;
+  flex: 1 1 0;
+  min-width: 0;
   -webkit-tap-highlight-color: transparent;
 }
 .footer-btn[hidden] { display: none; }
@@ -369,25 +391,14 @@ body.clear .bg::after {
 /* 更新処理中はボタンを半透明にして知らせる（アニメーションは追加しない） */
 .footer-btn.busy { opacity: .5; }
 
-/* メニュー展開時だけ、各アイコンの下に小さく名称を出す */
+/* ラベルは常時表示。アイコンとの間隔と文字サイズは全ボタン共通 */
 .footer-label {
   font-size: 10px;
   font-weight: 600;
   line-height: 1.3;
   white-space: nowrap;
-  max-height: 0;
-  opacity: 0;
-  overflow: hidden;
-  transition: max-height .3s ease, opacity .3s ease, margin-top .3s ease;
-}
-.footer.labels-open .footer-label {
-  max-height: 14px;
-  opacity: 1;
   margin-top: 3px;
 }
-
-/* メニュー展開でフッターが背高くなる分、展開パネルを上にずらす */
-body.labels-open .panel { bottom: calc(104px + env(safe-area-inset-bottom)); }
 
 /* ===== 検索（ポップアップ内） ===== */
 
@@ -427,8 +438,9 @@ body.labels-open .panel { bottom: calc(104px + env(safe-area-inset-bottom)); }
 
 /* 地点行の削除ボタン（ポップアップの一覧で使用） */
 .chip-x {
-  width: 20px;
-  height: 20px;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
   padding: 0;
   border: none;
   border-radius: 50%;
@@ -500,13 +512,22 @@ body.labels-open .panel { bottom: calc(104px + env(safe-area-inset-bottom)); }
 .place-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   padding: 9px 10px;
   border-radius: 10px;
   border: 1px solid rgba(23,48,63,.14);
   background: rgba(255,255,255,.7);
   margin-top: 6px;
 }
-.place-row.active { border-color: rgba(23,48,63,.45); font-weight: 600; }
-.place-row-name { flex: 1; min-width: 0; font-size: 16px; cursor: pointer; }
+.place-row.active {
+  border: 2px solid rgba(23,48,63,.55);
+  background: rgba(23,48,63,.08);
+  font-weight: 600;
+  padding: 8px 9px;
+}
+.place-row.is-home {
+  border-left: 5px solid #1f9dff;
+  background: rgba(31,157,255,.1);
+}
+.place-row-name { flex: 1; min-width: 0; font-size: 16px; cursor: pointer; overflow-wrap: break-word; }
 .place-note { font-size: 12px; color: rgba(23,48,63,.55); }
