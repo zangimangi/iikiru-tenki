@@ -8,11 +8,16 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body class="unknown">
   <main class="app">
+    <button id="place-btn" class="place-btn" type="button" aria-label="地点を設定">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
+    </button>
     <section id="display" class="display">
+      <span id="prev-place" class="neighbor neighbor-prev"></span>
+      <span id="next-place" class="neighbor neighbor-next"></span>
       <p id="place" class="place">取得中</p>
       <div id="dots" class="dots" hidden></div>
       <h1 id="verdict" class="verdict">…</h1>
@@ -34,8 +39,23 @@
         <select id="end-select" aria-label="終了時刻"></select>
       </div>
     </section>
-    <p class="version">v1.2.0</p>
+    <p class="version">v1.3.0</p>
   </main>
-<script src="app.js?v=4"></script>
+
+  <div id="place-popup" class="popup-overlay" hidden>
+    <div class="popup-panel" role="dialog" aria-label="地点を設定">
+      <div class="popup-head">
+        <h2 class="popup-title">地点を設定</h2>
+        <button id="popup-close" class="popup-close" type="button" aria-label="閉じる">×</button>
+      </div>
+      <div class="search-row">
+        <input id="popup-search-input" type="text" placeholder="場所を検索" autocomplete="off">
+        <button id="popup-search-btn" type="button">検索</button>
+      </div>
+      <ul id="popup-candidates" class="candidates"></ul>
+      <ul id="place-list" class="place-list"></ul>
+    </div>
+  </div>
+<script src="app.js?v=5"></script>
 </body>
 </html>

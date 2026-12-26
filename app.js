@@ -100,6 +100,15 @@ if (typeof document !== 'undefined') {
     var searchInput = document.getElementById('search-input');
     var searchBtn = document.getElementById('search-btn');
     var candidatesEl = document.getElementById('candidates');
+    var prevPlaceEl = document.getElementById('prev-place');
+    var nextPlaceEl = document.getElementById('next-place');
+    var placeBtn = document.getElementById('place-btn');
+    var popupEl = document.getElementById('place-popup');
+    var popupCloseBtn = document.getElementById('popup-close');
+    var popupSearchInput = document.getElementById('popup-search-input');
+    var popupSearchBtn = document.getElementById('popup-search-btn');
+    var popupCandidatesEl = document.getElementById('popup-candidates');
+    var placeListEl = document.getElementById('place-list');
 
     function pad(n) { return (n < 10 ? '0' : '') + n; }
     function fmtDate(d) {
@@ -206,6 +215,41 @@ if (typeof document !== 'undefined') {
       });
     }
 
+    // 表示エリアの左右端に前／次の地点名を薄く出す（端ではその側を空にする）
+    function renderNeighbors() {
+      prevPlaceEl.textContent = currentIndex > 0 ? places[currentIndex - 1].name : '';
+      nextPlaceEl.textContent = currentIndex < places.length - 1 ? places[currentIndex + 1].name : '';
+    }
+
+    // ポップアップ内の地点一覧（先頭は現在地で削除不可、登録地点には×を付ける）
+    function renderPlaceList() {
+      placeListEl.innerHTML = '';
+      places.forEach(function (p, idx) {
+        var li = document.createElement('li');
+        li.className = 'place-row' + (idx === currentIndex ? ' active' : '');
+        var label = document.createElement('span');
+        label.className = 'place-row-name';
+        label.textContent = idx === 0 && p.name !== '現在地' ? p.name + '（現在地）' : p.name;
+        label.addEventListener('click', function () { switchTo(idx); });
+        li.appendChild(label);
+        if (idx === 0) {
+          var note = document.createElement('span');
+          note.className = 'place-note';
+          note.textContent = '削除不可';
+          li.appendChild(note);
+        } else {
+          var x = document.createElement('button');
+          x.type = 'button';
+          x.className = 'chip-x';
+          x.textContent = '×';
+          x.setAttribute('aria-label', p.name + 'を削除');
+          x.addEventListener('click', function () { removePlace(idx); });
+          li.appendChild(x);
+        }
+        placeListEl.appendChild(li);
+      });
+    }
+
     function switchTo(idx) {
       if (idx < 0 || idx >= places.length) return; // 端では止まる（ループしない）
       if (idx === currentIndex) return;
@@ -214,6 +258,8 @@ if (typeof document !== 'undefined') {
       placeEl.textContent = currentPlace().name;
       renderDots();
       renderChips();
+      renderNeighbors();
+      renderPlaceList();
       load();
     }
 
@@ -229,6 +275,8 @@ if (typeof document !== 'undefined') {
         if (currentIndex > idx) currentIndex--;
         renderDots();
         renderChips();
+        renderNeighbors();
+        renderPlaceList();
       }
     }
 
@@ -262,7 +310,17 @@ if (typeof document !== 'undefined') {
       verdictEl.textContent = result.rain ? '降る' : '降らない';
       document.body.className = result.rain ? 'rain' : 'clear';
       if (result.minTemp !== null && result.maxTemp !== null) {
-        tempsEl.textContent = '最低 ' + Math.round(result.minTemp) + '°　最高 ' + Math.round(result.maxTemp) + '°';
+        // 左＝最高（赤）、右＝最低（青）
+        tempsEl.textContent = '';
+        var maxSpan = document.createElement('span');
+        maxSpan.className = 'temp-max';
+        maxSpan.textContent = '最高 ' + Math.round(result.maxTemp) + '°';
+        var minSpan = document.createElement('span');
+        minSpan.className = 'temp-min';
+        minSpan.textContent = '最低 ' + Math.round(result.minTemp) + '°';
+        tempsEl.appendChild(maxSpan);
+        tempsEl.appendChild(document.createTextNode('　'));
+        tempsEl.appendChild(minSpan);
       } else {
         tempsEl.textContent = '';
       }
@@ -306,6 +364,8 @@ if (typeof document !== 'undefined') {
           places[0].lon = pos.coords.longitude;
           reverseName(places[0].lat, places[0].lon).then(function (name) {
             places[0].name = name;
+            renderNeighbors();
+            renderPlaceList();
             if (currentIndex === 0) load();
           });
         },
@@ -318,15 +378,16 @@ if (typeof document !== 'undefined') {
     }
 
     // 手動の場所検索（Open-Meteo Geocodingは日本語名で候補が返らないため Nominatim を使う）
-    function search() {
-      var q = searchInput.value.trim();
+    // カード側とポップアップ側で共用する。候補を選んだら afterPick（任意）を呼ぶ
+    function searchPlaces(inputEl, listEl, afterPick) {
+      var q = inputEl.value.trim();
       if (!q) return;
       var url = 'https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(q) +
         '&format=json&limit=5&accept-language=ja&addressdetails=1';
       fetch(url)
         .then(function (r) { return r.json(); })
         .then(function (results) {
-          candidatesEl.innerHTML = '';
+          listEl.innerHTML = '';
           var seen = {};
           (results || []).forEach(function (item) {
             var addr = item.address || {};
@@ -341,26 +402,48 @@ if (typeof document !== 'undefined') {
             btn.type = 'button';
             btn.textContent = region ? name + '（' + region + '）' : name;
             btn.addEventListener('click', function () {
-              candidatesEl.innerHTML = '';
+              listEl.innerHTML = '';
               addOrSwitch({
                 name: name,
                 sub: region,
                 lat: parseFloat(item.lat),
                 lon: parseFloat(item.lon)
               });
+              if (afterPick) afterPick();
             });
             li.appendChild(btn);
-            candidatesEl.appendChild(li);
+            listEl.appendChild(li);
           });
-          if (!results || results.length === 0 || candidatesEl.children.length === 0) {
+          if (!results || results.length === 0 || listEl.children.length === 0) {
             statusEl.textContent = '場所が見つかりませんでした';
           }
         })
         .catch(function () { statusEl.textContent = '場所を検索できませんでした'; });
     }
 
+    function search() { searchPlaces(searchInput, candidatesEl, null); }
+
     searchBtn.addEventListener('click', search);
     searchInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') search(); });
+
+    // 地点設定ポップアップの開閉
+    function openPopup() {
+      renderPlaceList();
+      popupEl.hidden = false;
+    }
+    function closePopup() {
+      popupEl.hidden = true;
+      popupCandidatesEl.innerHTML = '';
+    }
+    placeBtn.addEventListener('click', openPopup);
+    popupCloseBtn.addEventListener('click', closePopup);
+    popupEl.addEventListener('click', function (e) { if (e.target === popupEl) closePopup(); });
+    popupSearchBtn.addEventListener('click', function () {
+      searchPlaces(popupSearchInput, popupCandidatesEl, closePopup);
+    });
+    popupSearchInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') searchPlaces(popupSearchInput, popupCandidatesEl, closePopup);
+    });
 
     [dateSel, startSel, endSel].forEach(function (sel) {
       sel.addEventListener('change', function () {
@@ -401,6 +484,8 @@ if (typeof document !== 'undefined') {
     places = places.concat(loadSavedPlaces());
     renderDots();
     renderChips();
+    renderNeighbors();
+    renderPlaceList();
 
     start();
   })();

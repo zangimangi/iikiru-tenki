@@ -100,6 +100,7 @@ body.clear::after {
 
 /* 表示エリア（スワイプで地点切替） */
 .display {
+  position: relative;
   flex: 1;
   width: 100%;
   display: flex;
@@ -110,6 +111,23 @@ body.clear::after {
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* 左右端の前／次の地点名（薄表示、操作は邪魔しない） */
+.neighbor {
+  position: absolute;
+  top: 26px;
+  max-width: 28%;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: .5;
+  pointer-events: none;
+  text-shadow: 0 1px 8px rgba(0, 40, 80, .25);
+}
+.neighbor-prev { left: 2px; }
+.neighbor-next { right: 2px; }
 
 .place {
   font-size: 32px;
@@ -157,6 +175,9 @@ body.clear::after {
   text-align: center;
   text-shadow: 0 1px 8px rgba(0, 40, 80, .25);
 }
+/* 最高は赤、最低は青（グラデーション上でも読める明るめの色） */
+.temp-max { color: #ffa08f; }
+.temp-min { color: #9fd0ff; }
 
 .status {
   font-size: 14px;
@@ -272,3 +293,92 @@ body.clear::after {
   opacity: .65;
   text-shadow: 0 1px 6px rgba(0, 40, 80, .25);
 }
+
+/* ===== 右上の地点ボタン ===== */
+
+.place-btn {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  right: 14px;
+  z-index: 5;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.38);
+  background: rgba(255,255,255,.22);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: 0 4px 16px rgba(0, 30, 60, .14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* ===== 地点設定ポップアップ ===== */
+
+.popup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: rgba(10, 25, 40, .45);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10dvh 16px 16px;
+}
+.popup-overlay[hidden] { display: none; }
+
+.popup-panel {
+  width: 100%;
+  max-width: 420px;
+  max-height: 78dvh;
+  overflow-y: auto;
+  padding: 16px;
+  border-radius: 20px;
+  background: rgba(255,255,255,.92);
+  border: 1px solid rgba(255,255,255,.6);
+  box-shadow: 0 12px 40px rgba(0, 20, 40, .3);
+  color: #17303f;
+}
+
+.popup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.popup-title { font-size: 17px; font-weight: 700; }
+.popup-close {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(23,48,63,.12);
+  color: #17303f;
+  font-size: 17px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* ポップアップ内の地点一覧 */
+.place-list { list-style: none; margin-top: 12px; }
+.place-list:empty { margin-top: 0; }
+.place-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(23,48,63,.14);
+  background: rgba(255,255,255,.7);
+  margin-top: 6px;
+}
+.place-row.active { border-color: rgba(23,48,63,.45); font-weight: 600; }
+.place-row-name { flex: 1; min-width: 0; font-size: 16px; cursor: pointer; }
+.place-note { font-size: 12px; color: rgba(23,48,63,.55); }
