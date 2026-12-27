@@ -115,6 +115,21 @@ if (typeof module !== 'undefined' && module.exports) {
 
 /* ===== ブラウザ側 ===== */
 if (typeof document !== 'undefined') {
+  // ダブルタップズーム防止のJSガード（Stardy 0.0.8／ゴキブリポーカー v1.4.7 と同一方式）
+  // CSS の touch-action: manipulation だけでは iOS ホーム画面版で止め切れないため併用する。
+  // ピンチ（マルチタッチ）と入力欄は除外。副作用: 300ms以内の連打は2回目のclickが抑止される。
+  (function () {
+    var lastTouchEnd = 0;
+    document.addEventListener('touchend', function (e) {
+      if (e.touches && e.touches.length > 0) { lastTouchEnd = 0; return; }
+      var tgt = e.target;
+      if (tgt && tgt.closest && tgt.closest('input, textarea, select, [contenteditable]')) { lastTouchEnd = 0; return; }
+      var now = Date.now();
+      if (now - lastTouchEnd <= 300) { e.preventDefault(); lastTouchEnd = 0; }
+      else lastTouchEnd = now;
+    }, { passive: false });
+  })();
+
   (function () {
     var TOKYO = { lat: 35.6895, lon: 139.6917, name: '東京' };
     var STORAGE_KEY = 'iikiru-tenki-places-v1';
