@@ -1,11 +1,11 @@
 'use strict';
 
-var CACHE_NAME = 'iikiru-tenki-v1.9.1-v18';
+var CACHE_NAME = 'iikiru-tenki-v1.9.2-v19';
 var ASSETS = [
   './',
   './index.html',
-  './style.css?v=18',
-  './app.js?v=18',
+  './style.css?v=19',
+  './app.js?v=19',
   './manifest.webmanifest',
   './icon.svg',
   './icon-180.png',
